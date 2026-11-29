@@ -1,70 +1,126 @@
-<div align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/banner-dark.svg">
+  <img alt="VAPT_Notes: learn how websites get hacked, and how to find bugs safely" src="docs/assets/banner-light.svg" width="100%">
+</picture>
 
-# 🛡️ VAPT_Notes
+<p align="center">
+  <img alt="24 bug types" src="https://img.shields.io/badge/bug%20types-24-0f9f88">
+  <img alt="Nothing to install" src="https://img.shields.io/badge/install-not%20needed-0f9f88">
+  <img alt="Updated November 2026" src="https://img.shields.io/badge/updated-Nov%202026-8b7dfb">
+  <img alt="MIT License" src="https://img.shields.io/badge/License-MIT-1f6feb">
+</p>
 
-**A free, plain-English VAPT knowledge base.**
-24 vulnerability classes, each with test steps, annotated Burp examples and fixes, plus a header analyzer and a recon workspace. It runs entirely in your browser.
+<p align="center">
+  <b>English</b> &nbsp;·&nbsp; <a href="README.hinglish.md">Hinglish me padho</a>
+</p>
 
-[**Open the live site →**](https://manishjan1811.github.io/vapt-notes/)
+<h3 align="center">👉 <a href="https://manishjan1811.github.io/vapt-notes/">Open the website</a></h3>
 
-![License: MIT](https://img.shields.io/badge/license-MIT-35e0c2)
-![No build step](https://img.shields.io/badge/build-none-35e0c2)
-![Pages](https://img.shields.io/badge/vuln%20classes-24-8c9eff)
-![Updated](https://img.shields.io/badge/updated-Nov%202026-8c9eff)
+<p align="center">
+  <a href="#-what-is-vapt_notes">What is it</a> &nbsp;·&nbsp;
+  <a href="#-whats-inside">What's inside</a> &nbsp;·&nbsp;
+  <a href="#-built-in-tools">Tools</a> &nbsp;·&nbsp;
+  <a href="#-how-to-use-it">How to use it</a> &nbsp;·&nbsp;
+  <a href="#-help-improve-it">Help improve it</a>
+</p>
 
-</div>
+> [!CAUTION]
+> **For learning and allowed testing only.** Only test websites you own, or where you have written permission.
+> Follow the rules and scope of every bug bounty program.
 
-![VAPT_Notes home page](docs/screenshot-home.png)
+<br>
 
-## Why this exists
+## 📚 What is VAPT_Notes?
 
-Most security cheatsheets are payload dumps. They tell you *what* to paste, not *how to think*, how to prove impact, or how the developer should fix it.
+A **free website** that teaches how websites get hacked, and how to find those bugs **safely**.
 
-Every page here follows the same path, written in short, simple sentences:
+- 📝 **Simple English:** short sentences, everyday examples, and a glossary for every hard word
+- 🧭 **Not just payloads:** each page teaches how to **think**, how to **prove** the bug, and how to **fix** it
+- 🔒 **Private:** no login, no tracking. Everything runs in your browser
 
-1. **In simple words**: a one-line definition, an everyday analogy, a real-life example, and what can go wrong
-2. **How the attack happens**: a 4-step flow diagram
-3. **Step-by-step testing**: the order to test in
-4. **Example payloads**: copy-ready, with `<PLACEHOLDERS>`, never real targets
-5. **Annotated Burp request and response**: what each line means and why it proves the bug
-6. **Tech-stack differences**: how the same bug looks in different frameworks
-7. **Detection tips, filter bypasses, remediation, references**
+![The VAPT_Notes home page](docs/screenshot-home.png)
 
-New for 2026: **Prompt Injection**, **MCP & AI agent tool security** and **Supabase & Firebase misconfigurations**. These are areas where real apps are breaking right now and few cheatsheets cover them well.
+### Every page follows the same 7 steps
 
-## What's inside
+| | Step | What you get |
+|:-:|---|---|
+| 1 | **In simple words** | A one-line meaning, an everyday example and what can go wrong |
+| 2 | **How the attack happens** | A 4-step picture of the attack |
+| 3 | **Step-by-step testing** | What to test, in order |
+| 4 | **Example payloads** | Ready to copy, with `<PLACEHOLDERS>`, never real targets |
+| 5 | **Burp request and response** | Each line explained: why it proves the bug |
+| 6 | **Tech-stack differences** | How the same bug looks in different frameworks |
+| 7 | **Detect, bypass, fix** | Detection tips, filter bypasses, the fix and references |
 
-| Category | Pages |
+> [!NOTE]
+> **New for 2026:** Prompt Injection, MCP & AI agent security, and Supabase & Firebase mistakes.
+> Real apps are breaking here right now, and few cheatsheets cover them well.
+
+<br>
+
+---
+
+<br>
+
+## 📂 What's inside
+
+**New here?** Start with the 🧭 Learning Path, in order. The four pages take about 30 minutes.
+
+| Topic | Pages |
 |---|---|
-| 🧭 **Learning Path** | [Hunting methodology](https://manishjan1811.github.io/vapt-notes/pages/guide/methodology.html) · [Burp Suite line by line](https://manishjan1811.github.io/vapt-notes/pages/guide/burp-suite-basics.html) · [Tech-stack fingerprinting](https://manishjan1811.github.io/vapt-notes/pages/guide/tech-stack-fingerprinting.html) · [Where to learn more](https://manishjan1811.github.io/vapt-notes/pages/guide/resources.html) · [Glossary](https://manishjan1811.github.io/vapt-notes/pages/guide/glossary.html) |
+| 🧭 **Learning Path** | [Where do I start?](https://manishjan1811.github.io/vapt-notes/pages/guide/methodology.html) · [Burp Suite, line by line](https://manishjan1811.github.io/vapt-notes/pages/guide/burp-suite-basics.html) · [Spotting the tech stack](https://manishjan1811.github.io/vapt-notes/pages/guide/tech-stack-fingerprinting.html) · [Where to learn more](https://manishjan1811.github.io/vapt-notes/pages/guide/resources.html) · [Glossary](https://manishjan1811.github.io/vapt-notes/pages/guide/glossary.html) |
 | 🌐 **Web App** | [XSS](https://manishjan1811.github.io/vapt-notes/pages/web/xss.html) · [SQL Injection](https://manishjan1811.github.io/vapt-notes/pages/web/sqli.html) · [SSRF](https://manishjan1811.github.io/vapt-notes/pages/web/ssrf.html) · [CSRF](https://manishjan1811.github.io/vapt-notes/pages/web/csrf.html) · [IDOR](https://manishjan1811.github.io/vapt-notes/pages/web/idor.html) · [Auth Bypass](https://manishjan1811.github.io/vapt-notes/pages/web/auth-bypass.html) · [Session Flaws](https://manishjan1811.github.io/vapt-notes/pages/web/session-flaws.html) |
 | 📁 **Files** | [Insecure File Upload](https://manishjan1811.github.io/vapt-notes/pages/files/file-upload.html) · [Insecure Deserialization](https://manishjan1811.github.io/vapt-notes/pages/files/deserialization.html) |
 | 🔌 **API** | [JWT Attacks](https://manishjan1811.github.io/vapt-notes/pages/api/jwt.html) · [GraphQL](https://manishjan1811.github.io/vapt-notes/pages/api/graphql.html) · [REST API Flaws](https://manishjan1811.github.io/vapt-notes/pages/api/rest-api-flaws.html) |
-| 🤖 **AI & LLM** `new` | [Prompt Injection](https://manishjan1811.github.io/vapt-notes/pages/ai/prompt-injection.html) · [MCP & AI Agent Tool Security](https://manishjan1811.github.io/vapt-notes/pages/ai/mcp-agent-security.html) |
-| ☁️ **Cloud / Misconfig** | [AWS S3 & IAM](https://manishjan1811.github.io/vapt-notes/pages/cloud/aws-s3-iam.html) · [Supabase & Firebase](https://manishjan1811.github.io/vapt-notes/pages/cloud/supabase-firebase.html) `new` · [Docker](https://manishjan1811.github.io/vapt-notes/pages/cloud/docker.html) · [Kubernetes](https://manishjan1811.github.io/vapt-notes/pages/cloud/kubernetes.html) |
+| 🤖 **AI & LLM** 🆕 | [Prompt Injection](https://manishjan1811.github.io/vapt-notes/pages/ai/prompt-injection.html) · [MCP & AI Agent Security](https://manishjan1811.github.io/vapt-notes/pages/ai/mcp-agent-security.html) |
+| ☁️ **Cloud** | [AWS S3 & IAM](https://manishjan1811.github.io/vapt-notes/pages/cloud/aws-s3-iam.html) · [Supabase & Firebase](https://manishjan1811.github.io/vapt-notes/pages/cloud/supabase-firebase.html) 🆕 · [Docker](https://manishjan1811.github.io/vapt-notes/pages/cloud/docker.html) · [Kubernetes](https://manishjan1811.github.io/vapt-notes/pages/cloud/kubernetes.html) |
 | 📱 **Mobile** | [Insecure Data Storage](https://manishjan1811.github.io/vapt-notes/pages/mobile/insecure-storage.html) · [Improper Platform Usage](https://manishjan1811.github.io/vapt-notes/pages/mobile/improper-platform-usage.html) |
 | 🧠 **Business Logic** | [Race Conditions](https://manishjan1811.github.io/vapt-notes/pages/logic/race-condition-exploits.html) · [Price Manipulation](https://manishjan1811.github.io/vapt-notes/pages/logic/price-manipulation.html) |
-| 🔐 **CI/CD & Secrets** | [Exposed Secrets](https://manishjan1811.github.io/vapt-notes/pages/cicd/exposed-secrets.html) · [Pipeline Misconfigurations](https://manishjan1811.github.io/vapt-notes/pages/cicd/pipeline-misconfig.html) |
+| 🔐 **CI/CD & Secrets** | [Exposed Secrets](https://manishjan1811.github.io/vapt-notes/pages/cicd/exposed-secrets.html) · [Pipeline Mistakes](https://manishjan1811.github.io/vapt-notes/pages/cicd/pipeline-misconfig.html) |
 
-## Built-in tools
+<br>
+
+---
+
+<br>
+
+## 🧰 Built-in tools
 
 | Tool | What it does |
 |---|---|
-| **[Header Analyzer](https://manishjan1811.github.io/vapt-notes/header-analyzer.html)** | Paste a raw HTTP response from Burp, DevTools or `curl -I`. It checks CSP, HSTS, cookies, CORS and more, explains each problem simply, and gives the correct config. |
-| **[Workspace](https://manishjan1811.github.io/vapt-notes/workspace.html)** | Enter a target you're authorised to test. It fills a ready-made recon plan and payload templates you can copy or download. |
-| **Glossary tooltips** | Hover over any underlined word for a one-sentence meaning. 115+ terms. |
-| **Progress tracking** | Tick "I understand this" on each page. It's saved only in your browser. |
-
-Nothing on this site sends data anywhere. There is no backend, no analytics and no build step. Every tool runs locally in your browser.
+| 🛡️ **[Header Analyzer](https://manishjan1811.github.io/vapt-notes/header-analyzer.html)** | Paste a response from Burp, DevTools or `curl -I`. It checks CSP, HSTS, cookies, CORS and more, explains each problem simply, and gives the right setting |
+| ⚙️ **[Workspace](https://manishjan1811.github.io/vapt-notes/workspace.html)** | Type a target you are allowed to test. It fills a ready recon plan and payload templates that you can copy or download |
+| 💬 **Glossary tooltips** | Hover over any underlined word to see its meaning. 118 words |
+| ✅ **Progress tracking** | Tick **I understand this** on each page. It is saved only in your browser |
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshot-page.png" alt="A vulnerability page: Supabase and Firebase misconfigurations" /></td>
+<td width="50%"><img src="docs/screenshot-page.png" alt="A topic page: Supabase and Firebase mistakes" /></td>
 <td width="50%"><img src="docs/screenshot-header-analyzer.png" alt="The Header Analyzer tool" /></td>
 </tr>
 </table>
 
-## Run it locally
+> [!TIP]
+> **Nothing leaves your browser.** There is no server, no analytics and no login.
+> The site only shows text: you copy the commands and run them yourself.
+
+<br>
+
+---
+
+<br>
+
+## 🚀 How to use it
+
+### Way A · Just open the website (easiest)
+
+<p align="center"><b><a href="https://manishjan1811.github.io/vapt-notes/">manishjan1811.github.io/vapt-notes</a></b></p>
+
+Nothing to install. It works on a phone too.
+
+### Way B · Run it on your own computer
+
+Good for offline use. You need **Python 3** (or any static file server).
 
 ```bash
 git clone https://github.com/manishjan1811/vapt-notes.git
@@ -72,28 +128,40 @@ cd vapt-notes
 python3 -m http.server 8000
 ```
 
-Then open <http://localhost:8000>. Any static file server works.
+Then open **http://localhost:8000** in your browser. Press <kbd>Ctrl</kbd> + <kbd>C</kbd> in the Terminal to stop it.
 
-## Responsible use
+<br>
 
-This project is for **education and authorised security testing only**. Only test systems you own or have explicit written permission to test. Respect bug bounty scope and rules. Payloads are written to *prove* a bug with minimal impact (canary words, counts, your own test accounts), never to cause damage.
+---
 
-## Contributing
+<br>
 
-Found a mistake, a dead link or an outdated command? Please [open an issue](https://github.com/manishjan1811/vapt-notes/issues) or send a pull request. See [CONTRIBUTING.md](CONTRIBUTING.md) for the page template and checklist.
+## 🤝 Help improve it
 
-## Related tools
+Found a mistake, a dead link or an old command?
 
-- **[Bugbro](https://github.com/manishjan1811/Bugbro)**: a scope-safe web recon scanner for bug bounty, with a CLI and a local web UI
-- **[Vaptools](https://github.com/manishjan1811/Vaptools)**: a one-command installer for 30+ web pentesting tools
-
-## Author
-
-**Manish Jangra**: VAPT analyst (CEH, CRTA) and full-stack developer.
-Available for web, API and network penetration testing and full-stack projects: **[manishjangra.life](https://manishjangra.life)**
+- 🐞 [Open an issue](https://github.com/manishjan1811/vapt-notes/issues): there are templates for a **correction** and a **new topic**
+- 🔧 Or send a pull request. [CONTRIBUTING.md](CONTRIBUTING.md) has the page template and a checklist
 
 If this helped you, a ⭐ helps others find it.
 
-## License
+### Related tools
 
-[MIT](LICENSE)
+| | Project | What it does |
+|:-:|---|---|
+| 🐞 | **[Bugbro](https://github.com/manishjan1811/Bugbro)** | Checks a website for common security problems, with a simple web page that shows every command |
+| 🧰 | **[Vaptools](https://github.com/manishjan1811/Vaptools)** | Installs 49 web-pentest tools with one command |
+
+<br>
+
+---
+
+<br>
+
+<p align="center">
+  Made by <b>Manish Jangra</b>, VAPT analyst (CEH, CRTA) and full-stack developer.
+  <br>
+  Available for web, API and network penetration testing, and full-stack projects: <a href="https://manishjangra.life">manishjangra.life</a>
+  <br><br>
+  Released under the <a href="LICENSE">MIT License</a>
+</p>
