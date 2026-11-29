@@ -123,6 +123,17 @@ const PAGES = [
     difficulty: "Beginner"
   },
   {
+    id: "cors",
+    title: "CORS Misconfiguration",
+    category: "Web App Vulns",
+    tags: ["#cors", "#misconfig", "#api", "#headers", "#2026"],
+    path: "pages/web/cors.html",
+    lastUpdated: "2026-11-30",
+    status: "full",
+    severity: "High",
+    difficulty: "Intermediate"
+  },
+  {
     id: "idor",
     title: "Insecure Direct Object Reference (IDOR)",
     category: "Web App Vulns",
@@ -175,6 +186,39 @@ const PAGES = [
     lastUpdated: "2026-11-29",
     status: "full",
     severity: "High",
+    difficulty: "Beginner"
+  },
+  {
+    id: "security-headers",
+    title: "Security Headers & Clickjacking",
+    category: "Web App Vulns",
+    tags: ["#headers", "#clickjacking", "#csp", "#hsts", "#misconfig", "#2026"],
+    path: "pages/web/security-headers.html",
+    lastUpdated: "2026-11-30",
+    status: "full",
+    severity: "Medium",
+    difficulty: "Beginner"
+  },
+  {
+    id: "information-disclosure",
+    title: "Information Disclosure: Exposed Files, Debug Pages & Errors",
+    category: "Web App Vulns",
+    tags: ["#information-disclosure", "#misconfig", "#recon", "#secrets", "#2026"],
+    path: "pages/web/information-disclosure.html",
+    lastUpdated: "2026-11-30",
+    status: "full",
+    severity: "High",
+    difficulty: "Beginner"
+  },
+  {
+    id: "open-redirect",
+    title: "Open Redirect",
+    category: "Web App Vulns",
+    tags: ["#open-redirect", "#phishing", "#oauth", "#client-side", "#2026"],
+    path: "pages/web/open-redirect.html",
+    lastUpdated: "2026-11-30",
+    status: "full",
+    severity: "Medium",
     difficulty: "Beginner"
   },
 
@@ -282,6 +326,17 @@ const PAGES = [
     lastUpdated: "2026-11-29",
     status: "full",
     severity: "Critical",
+    difficulty: "Intermediate"
+  },
+  {
+    id: "subdomain-takeover",
+    title: "Subdomain Takeover & Broken-Link Hijacking",
+    category: "Cloud / Misconfig",
+    tags: ["#subdomain-takeover", "#dns", "#cloud", "#misconfig", "#2026"],
+    path: "pages/cloud/subdomain-takeover.html",
+    lastUpdated: "2026-11-30",
+    status: "full",
+    severity: "High",
     difficulty: "Intermediate"
   },
   {

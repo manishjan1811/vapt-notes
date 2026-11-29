@@ -20,6 +20,7 @@
       <p class="page-meta">
         <span class="category-chip">Cloud / Misconfig</span>
         Last updated: 2026-11-29
+        <span class="page-id">Page ID: <code>aws-s3-iam</code></span>
         <span class="meta-badges"><span class="badge sev-critical"><svg class="icon"><use href="#icon-danger"></use></svg><span class="badge-label">Severity:</span> Critical</span><span class="badge diff-intermediate"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Intermediate</span></span>
       </p>
       <aside class="simple-box">
@@ -33,7 +34,7 @@
       </aside>
 
       <section class="section">
-        <h2>How the Attack Happens</h2>
+        <h2 id="how-the-attack-happens">How the Attack Happens</h2>
         <ol class="flow">
           <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Guesses or finds the name of a storage folder.</span></li>
           <li class="flow-step who-attacker"><span class="flow-who">2. Attacker</span><span class="flow-what">Asks the cloud for the contents of that folder.</span></li>
@@ -49,7 +50,7 @@
 
 
       <section class="section">
-        <h2>Explanation</h2>
+        <h2 id="explanation">Explanation</h2>
         <p>
           S3 and IAM mistakes cause many real cloud data leaks. S3 is Amazon's file storage, and
           one storage folder is called a <em>bucket</em>. IAM is the system that decides who can
@@ -70,7 +71,7 @@
 
 
       <section class="section">
-        <h2>How It Works</h2>
+        <h2 id="how-it-works">How It Works</h2>
         <ul>
           <li><strong>Public bucket ACL/policy</strong> — a bucket policy or ACL gives <code>s3:GetObject</code> or <code>s3:ListBucket</code> to <code>Principal: "*"</code>. That means everyone can see the contents.</li>
           <li><strong>SSRF-to-IMDS credential theft</strong> — SSRF is a bug that lets you make a server send requests for you. Here the bug reaches <code>169.254.169.254</code>, the instance metadata service (IMDS). It hands out the temporary keys of the server's IAM role.</li>
@@ -80,7 +81,7 @@
       </section>
 
       <section class="section">
-        <h2>Step-by-Step: How To Test For It</h2>
+        <h2 id="step-by-step-how-to-test-for-it">Step-by-Step: How To Test For It</h2>
         <ol class="workflow-steps">
           <li class="workflow-step">
             <span class="step-num"></span>
@@ -121,7 +122,7 @@
       </section>
 
       <section class="section">
-        <h2>Example Payloads</h2>
+        <h2 id="example-payloads">Example Payloads</h2>
         <div class="code-block">
           <div class="code-block-header"><span>Unauthenticated bucket listing</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code>aws s3 ls s3://&lt;BUCKET_NAME&gt; --no-sign-request</code></pre>
@@ -147,7 +148,7 @@ python3 enumerate-iam.py --access-key &lt;ACCESS_KEY&gt; --secret-key &lt;SECRET
       </section>
 
       <section class="section">
-        <h2>Request/Response Walkthrough: Checking a Bucket's Public Access</h2>
+        <h2 id="request-response-walkthrough-checking-a-bucket-s-public-access">Request/Response Walkthrough: Checking a Bucket's Public Access</h2>
         <p>You do not need Burp here. One raw <code>curl</code> request tells you everything. First, a bucket that should never be public:</p>
         <div class="burp-walkthrough">
           <div>
@@ -192,7 +193,7 @@ Server: AmazonS3
       </section>
 
       <section class="section">
-        <h2>Different Across Providers</h2>
+        <h2 id="different-across-providers">Different Across Providers</h2>
         <div class="stack-grid">
           <div class="stack-card">
             <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> AWS S3</div>
@@ -210,7 +211,7 @@ Server: AmazonS3
       </section>
 
       <section class="section">
-        <h2>Detection Tips</h2>
+        <h2 id="detection-tips">Detection Tips</h2>
         <table class="detect-table">
           <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
           <tbody>
@@ -223,7 +224,7 @@ Server: AmazonS3
       </section>
 
       <section class="section">
-        <h2>Common WAF/Filter Bypasses</h2>
+        <h2 id="common-waf-filter-bypasses">Common WAF/Filter Bypasses</h2>
         <ul>
           <li>A normal WAF is not the issue here. A "bypass" means finding another way in. Examples: a CloudFront site in front of an open bucket. A pre-signed URL used after it should have expired. Copies stored in a second, badly set up bucket.</li>
           <li>Try region-specific addresses (<code>s3.&lt;region&gt;.amazonaws.com</code>). They may follow different policy rules than you expect.</li>
@@ -236,7 +237,7 @@ Server: AmazonS3
 
 
       <section class="section">
-        <h2>Remediation Guidance</h2>
+        <h2 id="remediation-guidance">Remediation Guidance</h2>
         <ul>
           <li>Turn on S3 Block Public Access for the whole account. Write bucket policies with clear, narrow principals.</li>
           <li>Give the least access needed (least privilege). Keep <code>Action</code> and <code>Resource</code> narrow. Avoid wildcards. Use permission boundaries and SCPs (account-wide limits).</li>
@@ -246,7 +247,7 @@ Server: AmazonS3
       </section>
 
       <section class="section">
-        <h2>Reference Links</h2>
+        <h2 id="reference-links">Reference Links</h2>
         <ul class="ref-list">
           <li><a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/security-best-practices.html" target="_blank" rel="noopener">AWS — S3 security best practices</a><span class="ref-source">AWS Docs</span></li>
           <li><a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html" target="_blank" rel="noopener">AWS — S3 Block Public Access docs</a><span class="ref-source">AWS Docs</span></li>
@@ -254,8 +255,8 @@ Server: AmazonS3
         </ul>
       </section>
       <section class="related-pages">
-        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
-        <div class="related-grid"><a class="related-card" href="docker.html"><span>Docker Misconfigurations</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="kubernetes.html"><span>Kubernetes Misconfigurations</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../cicd/exposed-secrets.html"><span>Exposed Secrets & Credential Leakage</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+        <h2 id="related-pages"><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="docker.html"><span>Docker Misconfigurations</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="kubernetes.html"><span>Kubernetes Misconfigurations</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../cicd/exposed-secrets.html"><span>Exposed Secrets & Credential Leakage</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="subdomain-takeover.html"><span>Subdomain Takeover &amp; Broken-Link Hijacking</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
       </section>
 
       <div class="mark-understood" data-page-id="aws-s3-iam">

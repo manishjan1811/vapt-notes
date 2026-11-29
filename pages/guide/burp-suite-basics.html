@@ -20,6 +20,7 @@
       <p class="page-meta">
         <span class="category-chip">Learning Path</span>
         Last updated: 2026-11-29
+        <span class="page-id">Page ID: <code>burp-suite-basics</code></span>
         <span class="meta-badges"><span class="badge diff-beginner"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Beginner</span></span>
       </p>
       <aside class="simple-box">
@@ -33,7 +34,7 @@
       </aside>
 
       <section class="section">
-        <h2>How the Traffic Flows</h2>
+        <h2 id="how-the-traffic-flows">How the Traffic Flows</h2>
         <ol class="flow">
           <li class="flow-step who-victim"><span class="flow-who">1. Your browser</span><span class="flow-what">Sends a request to the website.</span></li>
           <li class="flow-step who-safe"><span class="flow-who">2. Burp</span><span class="flow-what">Catches the request. You can read it and edit it.</span></li>
@@ -54,7 +55,7 @@
       </div>
 
       <section class="section">
-        <h2>What Burp Suite Actually Is</h2>
+        <h2 id="what-burp-suite-actually-is">What Burp Suite Actually Is</h2>
         <p>
           Normally your browser talks straight to a website. You click something. The browser builds a
           request and sends it. Then it shows you the response. Burp Suite sits in the middle of that
@@ -74,7 +75,7 @@
       </section>
 
       <section class="section">
-        <h2>Step-by-Step: Getting It Running</h2>
+        <h2 id="step-by-step-getting-it-running">Step-by-Step: Getting It Running</h2>
         <ol class="workflow-steps">
           <li class="workflow-step">
             <span class="step-num"></span>
@@ -117,7 +118,7 @@
       </section>
 
       <section class="section">
-        <h2>A Real Request, Explained Line by Line</h2>
+        <h2 id="a-real-request-explained-line-by-line">A Real Request, Explained Line by Line</h2>
         <p>
           Below is what Burp shows you after you log into a typical web app and open one item.
           Nothing here is simplified. This is the real shape of almost every HTTP request you
@@ -189,7 +190,7 @@ Content-Security-Policy: default-src 'self'
       </section>
 
       <section class="section">
-        <h2>HTTP Status Codes — What Each Range Actually Means</h2>
+        <h2 id="http-status-codes-what-each-range-actually-means">HTTP Status Codes — What Each Range Actually Means</h2>
         <table class="detect-table">
           <thead><tr><th>Code</th><th>What it means for you as a tester</th></tr></thead>
           <tbody>
@@ -207,7 +208,7 @@ Content-Security-Policy: default-src 'self'
       </section>
 
       <section class="section">
-        <h2>Repeater &amp; Intruder, in Plain Words</h2>
+        <h2 id="repeater-intruder-in-plain-words">Repeater &amp; Intruder, in Plain Words</h2>
         <div class="stack-grid">
           <div class="stack-card">
             <div class="stack-name"><svg class="icon"><use href="#icon-request"></use></svg> Repeater</div>
@@ -234,7 +235,7 @@ Content-Security-Policy: default-src 'self'
       </div>
 
       <section class="section">
-        <h2>Reference Links</h2>
+        <h2 id="reference-links">Reference Links</h2>
         <ul class="ref-list">
           <li><a href="https://portswigger.net/burp/documentation/desktop" target="_blank" rel="noopener">PortSwigger — Burp Suite Desktop documentation</a><span class="ref-source">PortSwigger</span></li>
           <li><a href="https://portswigger.net/web-security" target="_blank" rel="noopener">PortSwigger Web Security Academy — free, hands-on labs for every vuln class on this site</a><span class="ref-source">PortSwigger</span></li>
@@ -242,7 +243,7 @@ Content-Security-Policy: default-src 'self'
         </ul>
       </section>
       <section class="related-pages">
-        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <h2 id="related-pages"><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
         <div class="related-grid">
           <a class="related-card" href="methodology.html"><span>Where Do I Even Start? (Hunting Methodology)</span><svg class="icon"><use href="#icon-link"></use></svg></a>
           <a class="related-card" href="tech-stack-fingerprinting.html"><span>Spotting the Tech Stack</span><svg class="icon"><use href="#icon-link"></use></svg></a>

@@ -20,6 +20,7 @@
       <p class="page-meta">
         <span class="category-chip">Cloud / Misconfig</span>
         Last updated: 2026-11-29
+        <span class="page-id">Page ID: <code>kubernetes</code></span>
         <span class="meta-badges"><span class="badge sev-high"><svg class="icon"><use href="#icon-warning"></use></svg><span class="badge-label">Severity:</span> High</span><span class="badge diff-advanced"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Advanced</span></span>
       </p>
       <aside class="simple-box">
@@ -33,7 +34,7 @@
       </aside>
 
       <section class="section">
-        <h2>How the Attack Happens</h2>
+        <h2 id="how-the-attack-happens">How the Attack Happens</h2>
         <ol class="flow">
           <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Finds an open Kubernetes port on the network.</span></li>
           <li class="flow-step who-attacker"><span class="flow-who">2. Attacker</span><span class="flow-what">Asks it for the list of running pods.</span></li>
@@ -49,7 +50,7 @@
 
 
       <section class="section">
-        <h2>Explanation</h2>
+        <h2 id="explanation">Explanation</h2>
         <p>
           A Kubernetes cluster is a system that runs many containers for you. It has many parts:
           the API server, the kubelet (the agent on each machine), etcd (its database), the
@@ -69,7 +70,7 @@
 
 
       <section class="section">
-        <h2>How It Works</h2>
+        <h2 id="how-it-works">How It Works</h2>
           <li><strong>Exposed kubelet API / dashboard</strong> — the kubelet is the agent that runs on each machine. Its read-only port (10255) or main port (10250), if reachable with no proper login, shows pod lists and logs. It can even let you run commands inside pods. A Kubernetes Dashboard with no login is an equally direct path to full control.</li>
           <li><strong>Overly permissive RBAC</strong> — RBAC is the rule system for who can do what. A rule that grants <code>cluster-admin</code> (full control) to a token used by many pods means one hacked pod gets near-total control.</li>
           <li><strong>Privileged pods/containers and hostPath mounts</strong> — some pods get too much power. This happens with <code>privileged: true</code>, with too many extra capabilities, or with a <code>hostPath</code> mount (a folder shared from the host). Each one erases the wall between container and host, letting an attacker reach the host machine.</li>
@@ -79,7 +80,7 @@
       </section>
 
       <section class="section">
-        <h2>Step-by-Step: How To Test For It</h2>
+        <h2 id="step-by-step-how-to-test-for-it">Step-by-Step: How To Test For It</h2>
         <ol class="workflow-steps">
           <li class="workflow-step">
             <span class="step-num"></span>
@@ -120,7 +121,7 @@
       </section>
 
       <section class="section">
-        <h2>Example Payloads</h2>
+        <h2 id="example-payloads">Example Payloads</h2>
         <div class="code-block">
           <div class="code-block-header"><span>Anonymous kubelet API probe</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code>curl -k https://&lt;TARGET_HOST&gt;:10250/pods</code></pre>
@@ -159,7 +160,7 @@ kube-bench run --targets node,policies</code></pre>
       </section>
 
       <section class="section">
-        <h2>Request/Response Walkthrough: Anonymous Kubelet API Access</h2>
+        <h2 id="request-response-walkthrough-anonymous-kubelet-api-access">Request/Response Walkthrough: Anonymous Kubelet API Access</h2>
         <p>You do not need Burp here either. One raw <code>curl</code> to the kubelet port shows the whole problem.</p>
         <div class="burp-walkthrough">
           <div>
@@ -197,7 +198,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>Different Across Stacks</h2>
+        <h2 id="different-across-stacks">Different Across Stacks</h2>
         <div class="stack-grid">
           <div class="stack-card">
             <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> The application layer</div>
@@ -215,7 +216,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>Detection Tips</h2>
+        <h2 id="detection-tips">Detection Tips</h2>
         <table class="detect-table">
           <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
           <tbody>
@@ -230,7 +231,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>Common WAF/Filter Bypasses</h2>
+        <h2 id="common-waf-filter-bypasses">Common WAF/Filter Bypasses</h2>
         <ul>
           <li>A normal WAF does not usually apply here. Most Kubernetes findings are control-plane or network mistakes, not things a filter can catch.</li>
           <li><strong>Network policy gaps as the closest "bypass"</strong> — picture a cluster with only some NetworkPolicies set. A pod in an open namespace can often still reach a "protected" service in another namespace. This happens if the rules were not mirrored on both sides.</li>
@@ -244,7 +245,7 @@ Content-Type: application/json
 
 
       <section class="section">
-        <h2>Remediation Guidance</h2>
+        <h2 id="remediation-guidance">Remediation Guidance</h2>
         <ul>
           <li>Turn off anonymous access on the kubelet and API server. Require a TLS certificate or token for every control-plane part.</li>
           <li>Give the least access needed (least privilege) in RBAC. Avoid <code>cluster-admin</code> rules on service accounts used by normal workloads. Scope roles and role bindings per namespace.</li>
@@ -257,7 +258,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>Reference Links</h2>
+        <h2 id="reference-links">Reference Links</h2>
         <ul class="ref-list">
           <li><a href="https://kubernetes-top10.owasp.org/" target="_blank" rel="noopener">OWASP — Kubernetes Top 10</a><span class="ref-source">OWASP</span></li>
           <li><a href="https://kubernetes.io/docs/concepts/security/" target="_blank" rel="noopener">Kubernetes — Security documentation</a><span class="ref-source">Kubernetes Docs</span></li>
@@ -265,7 +266,7 @@ Content-Type: application/json
         </ul>
       </section>
       <section class="related-pages">
-        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <h2 id="related-pages"><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
         <div class="related-grid"><a class="related-card" href="docker.html"><span>Docker Misconfigurations</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="aws-s3-iam.html"><span>AWS S3 & IAM Misconfigurations</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../cicd/pipeline-misconfig.html"><span>CI/CD Pipeline Misconfigurations</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
       </section>
 

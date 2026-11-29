@@ -20,6 +20,7 @@
       <p class="page-meta">
         <span class="category-chip">Mobile</span>
         Last updated: 2026-11-29
+        <span class="page-id">Page ID: <code>improper-platform-usage</code></span>
         <span class="meta-badges"><span class="badge sev-medium"><svg class="icon"><use href="#icon-warning"></use></svg><span class="badge-label">Severity:</span> Medium</span><span class="badge diff-beginner"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Beginner</span></span>
       </p>
       <aside class="simple-box">
@@ -33,7 +34,7 @@
       </aside>
 
       <section class="section">
-        <h2>How the Attack Happens</h2>
+        <h2 id="how-the-attack-happens">How the Attack Happens</h2>
         <ol class="flow">
           <li class="flow-step who-app"><span class="flow-who">1. App</span><span class="flow-what">Leaves a door open: a special link or a shared part.</span></li>
           <li class="flow-step who-attacker"><span class="flow-who">2. Attacker</span><span class="flow-what">Another app or web page uses that door.</span></li>
@@ -49,7 +50,7 @@
 
 
       <section class="section">
-        <h2>Explanation</h2>
+        <h2 id="explanation">Explanation</h2>
         <p>
           Improper Platform Usage means an app misuses the phone's own safety features. Examples:
           Android parts left open to other apps, asking for too many permissions, a badly set up
@@ -64,7 +65,7 @@
 
 
       <section class="section">
-        <h2>How It Works</h2>
+        <h2 id="how-it-works">How It Works</h2>
         <ul>
           <li><strong>Exported Activities/Services/Receivers</strong> (Android) — these are parts of the app. They may be marked <code>exported="true"</code>. On apps that target Android 11 (API 30) or lower, an intent-filter also exports them by accident. With no permission check, any other app can open them.</li>
           <li><strong>Insecure WebView config</strong> — a WebView is an in-app browser. Turning on JavaScript, and exposing a bridge (<code>addJavascriptInterface</code>) to untrusted pages, opens the door to file access and bridge abuse. So does skipping SSL error checks.</li>
@@ -74,7 +75,7 @@
       </section>
 
       <section class="section">
-        <h2>Step-by-Step: How To Test For Improper Platform Usage</h2>
+        <h2 id="step-by-step-how-to-test-for-improper-platform-usage">Step-by-Step: How To Test For Improper Platform Usage</h2>
         <ol class="workflow-steps">
           <li class="workflow-step">
             <span class="step-num"></span>
@@ -115,7 +116,7 @@
       </section>
 
       <section class="section">
-        <h2>Example Payloads</h2>
+        <h2 id="example-payloads">Example Payloads</h2>
         <div class="code-block">
           <div class="code-block-header"><span>List exported components (Android)</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code>apktool d &lt;APP_NAME&gt;.apk -o decompiled/
@@ -144,7 +145,7 @@ grep -n 'android:exported="true"' decompiled/AndroidManifest.xml</code></pre>
       </section>
 
       <section class="section">
-        <h2>Burp Suite Walkthrough: A Deep Link Walking Straight Into an API Call</h2>
+        <h2 id="burp-suite-walkthrough-a-deep-link-walking-straight-into-an-api-call">Burp Suite Walkthrough: A Deep Link Walking Straight Into an API Call</h2>
         <p>Route the app's own traffic through Burp just like a website's. Use the same CA-cert and proxy setup from the Burp Suite guide, pointed at the phone or emulator. Here is a bad deep link as the app receives it. See the API call it triggers, with no checks.</p>
         <div class="burp-walkthrough">
           <div>
@@ -179,7 +180,7 @@ Content-Length: 52
       </section>
 
       <section class="section">
-        <h2>Different On Different Platforms</h2>
+        <h2 id="different-on-different-platforms">Different On Different Platforms</h2>
         <div class="stack-grid">
           <div class="stack-card">
             <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Native Android</div>
@@ -197,7 +198,7 @@ Content-Length: 52
       </section>
 
       <section class="section">
-        <h2>Detection Tips</h2>
+        <h2 id="detection-tips">Detection Tips</h2>
         <table class="detect-table">
           <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
           <tbody>
@@ -210,7 +211,7 @@ Content-Length: 52
       </section>
 
       <section class="section">
-        <h2>Common WAF/Filter Bypasses</h2>
+        <h2 id="common-waf-filter-bypasses">Common WAF/Filter Bypasses</h2>
         <ul>
           <li>A normal WAF does not apply here. The closest "bypass" is skipping screen-only checks on an exported part. Call it directly with <code>adb</code> or an Intent, instead of through the app's normal screens.</li>
           <li>Deep link parameter smuggling means adding extra or repeated values. This reaches code the developer never expected from outside the app.</li>
@@ -223,7 +224,7 @@ Content-Length: 52
 
 
       <section class="section">
-        <h2>Remediation Guidance</h2>
+        <h2 id="remediation-guidance">Remediation Guidance</h2>
         <ul>
           <li>Set <code>exported="false"</code> on any part that other apps do not need to open. Protect truly exported parts with signature-level permissions.</li>
           <li>Ask for only the minimum permissions needed. Use scoped or runtime permissions, and explain to users why you need each one.</li>
@@ -233,7 +234,7 @@ Content-Length: 52
       </section>
 
       <section class="section">
-        <h2>Reference Links</h2>
+        <h2 id="reference-links">Reference Links</h2>
         <ul class="ref-list">
           <li><a href="https://owasp.github.io/www-project-mobile-top-10/2023-risks/m8-security-misconfiguration" target="_blank" rel="noopener">OWASP Mobile Top 10 (2024) — M8: Security Misconfiguration (formerly M1:2016 Improper Platform Usage)</a><span class="ref-source">OWASP</span></li>
           <li><a href="https://mas.owasp.org/MASTG/" target="_blank" rel="noopener">OWASP MASTG — Platform Interaction tests</a><span class="ref-source">OWASP</span></li>
@@ -241,7 +242,7 @@ Content-Length: 52
         </ul>
       </section>
       <section class="related-pages">
-        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <h2 id="related-pages"><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
         <div class="related-grid"><a class="related-card" href="insecure-storage.html"><span>Insecure Data Storage (Mobile)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../web/auth-bypass.html"><span>Authentication Bypass</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../web/session-flaws.html"><span>Session Management Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
       </section>
 

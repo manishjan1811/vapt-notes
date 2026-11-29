@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>Open Redirect — VAPT_Notes</title>
+<meta name="description" content="How to test open redirects: next and returnTo parameters, //, backslash and @ bypasses, client-side javascript: redirects, OAuth chains, and safe fixes." />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content">
+      <h1>Open Redirect <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">Web App Vulns</span>
+        Last updated: 2026-11-30
+        <span class="page-id">Page ID: <code>open-redirect</code></span>
+        <span class="meta-badges"><span class="badge sev-medium"><svg class="icon"><use href="#icon-warning"></use></svg><span class="badge-label">Severity:</span> Medium</span><span class="badge diff-beginner"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Beginner</span></span>
+      </p>
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">An open redirect is a link on a trusted site that sends visitors on to any address the attacker chooses.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Think of it like...</span><p>A trusted receptionist who will walk any visitor to any door, including a fake one the attacker painted outside.</p></div>
+          <div class="simple-card example"><span class="simple-label">Real-life example</span><p><code>example.com/logout?next=//examp1e-login.test</code> looks safe because it starts with example.com. Visitors land on a copy of the login page that steals their password.</p></div>
+          <div class="simple-card impact"><span class="simple-label">What can go wrong</span><p>Very convincing phishing, stolen OAuth codes or tokens when chained, and a way around URL allowlists in other features.</p></div>
+        </div>
+      </aside>
+      <section class="section">
+        <h2 id="how-the-attack-happens">How the Attack Happens</h2>
+        <ol class="flow">
+          <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Builds a link to the real site, with their own address in <code>next=</code>.</span></li>
+          <li class="flow-step who-victim"><span class="flow-who">2. Victim</span><span class="flow-what">Trusts the real domain in the link and clicks it.</span></li>
+          <li class="flow-step who-app"><span class="flow-who">3. Website</span><span class="flow-what">Redirects to whatever <code>next=</code> says.</span></li>
+          <li class="flow-step who-safe"><span class="flow-who">4. Result</span><span class="flow-what">The victim is on the attacker's page, or their token travels with them.</span></li>
+        </ol>
+      </section>
+      <div class="quick-ref">
+        <div class="quick-ref-title"><svg class="icon"><use href="#icon-key"></use></svg> Remember These 4 Things</div>
+        <ul><li><svg class="icon"><use href="#icon-tip"></use></svg><span>On its own it is often rated low. Chained with OAuth, token leaks or SSRF it can be high.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Test server redirects (<code>3xx</code> with <code>Location</code>) and client-side ones (JavaScript setting <code>location</code>).</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>A client-side redirect that accepts <code>javascript:</code> URLs is DOM XSS, not just a redirect.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Allowlist by parsing the URL. String checks such as "starts with /" are easy to beat.</span></li></ul>
+      </div>
+      <section class="section">
+        <h2 id="explanation">Explanation</h2>
+        <p>
+          Sites redirect all the time: back to the page you came from after login, to a goodbye page after
+          logout, through a link wrapper like <code>/out?url=</code>, or back to an app after OAuth. When the
+          destination comes from the request and the server does not check it, anyone can build a link on
+          the real domain that ends somewhere else.
+        </p>
+        <p>
+          The redirect itself is a phishing helper. It becomes serious in chains: an OAuth
+          <code>redirect_uri</code> that allows any path on the site, plus an open redirect on that site,
+          can deliver a user's code or token to an attacker. A server-side URL fetcher that only allows the
+          site's own domain can be pointed outside through the same redirect (<a href="ssrf.html">SSRF</a>).
+        </p>
+      </section>
+      <section class="section">
+        <h2 id="how-it-works">How It Works</h2>
+        <ul>
+          <li><strong>The parameter goes straight into <code>Location</code></strong>, or into <code>location.href</code> in JavaScript.</li>
+          <li><strong>"Starts with /" checks</strong>: <code>//example.org</code> and <code>/\example.org</code> both start with a slash and both leave the site.</li>
+          <li><strong>"Contains our domain" checks</strong>: <code>https://example.com.example.org</code> and <code>https://example.org/?example.com</code> both contain it.</li>
+          <li><strong>"Starts with https://example.com" checks</strong>: <code>https://example.com@example.org</code> uses the first part as a user name and goes to example.org.</li>
+          <li><strong>Parser differences</strong>: browsers drop tabs and newlines and accept backslashes and <code>https:example.org</code>; the server's check may not.</li>
+          <li><strong>Decoding after checking</strong>: the check sees <code>%2F%2Fexample.org</code>; the browser later sees <code>//example.org</code>.</li>
+        </ul>
+      </section>
+      <section class="section">
+        <h2 id="checklist-open-redirect">Step-by-Step: Open Redirect Checklist</h2>
+        <p>Seven checks, cheapest first. Use <code>https://example.org</code> as the destination: it is harmless, and you will recognise it when you land there.</p>
+        <table class="detect-table">
+          <thead><tr><th>Mapping</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td>Checklist</td><td><code>OR</code> on page <code>open-redirect</code>; checks <code>OR-01</code> to <code>OR-07</code></td></tr>
+            <tr><td>WSTG</td><td><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/11-Client-side_Testing/04-Testing_for_Client-side_URL_Redirect" target="_blank" rel="noopener">WSTG-v42-CLNT-04 Testing for Client-side URL Redirect</a> (same ID in latest)<br><a href="https://wstg.owasp.org/latest/11-Injection/23-Server-side_URL_Redirect" target="_blank" rel="noopener">WSTG-INJT-23 Server-side URL Redirect</a> (latest draft only, not in v4.2)</td></tr>
+            <tr><td>API Top 10</td><td>No separate entry</td></tr>
+            <tr><td>Top 10</td><td><a href="https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/" target="_blank" rel="noopener">A01:2025 Broken Access Control</a> (CWE-601 is mapped here)</td></tr>
+            <tr><td>CWE</td><td>CWE-601 URL Redirection to Untrusted Site</td></tr>
+            <tr><td>Last reviewed</td><td>2026-11-30</td></tr>
+          </tbody>
+        </table>
+        <h3 id="or-before">Before you start</h3>
+        <ul>
+          <li>Every parameter that holds a URL or a path: <code>next</code>, <code>url</code>, <code>redirect</code>, <code>return</code>, <code>returnTo</code>, <code>continue</code>, <code>dest</code>, <code>goto</code>, <code>r</code>, <code>u</code>, <code>redirect_uri</code>. Search Burp history for these and for values that start with <code>http</code> or <code>/</code>.</li>
+          <li>Burp Repeater (with redirect following off), curl, and a real browser for client-side redirects.</li>
+          <li>User A, for login, logout and OAuth flows.</li>
+        </ul>
+        <h3 id="or-checks">Checks, cheapest first</h3>
+        <ol class="workflow-steps">
+          <li class="workflow-step" id="or-01">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">OR-01</span>A plain external URL</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Set the parameter to <code>https://example.org</code> and send it from Repeater without following redirects.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the reply is a <code>3xx</code> with <code>Location: https://example.org</code>, or the page sends the browser there.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>it goes to a default page instead, or shows a "you are leaving this site" page that the user must confirm.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="or-02">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">OR-02</span>Scheme-relative and backslash forms</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Try <code>//example.org</code>, <code>/\example.org</code>, <code>\/example.org</code> and <code>https:example.org</code>. Open the results in a real browser.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the browser lands on example.org. Browsers treat a backslash like a slash, so <code>/\example.org</code> often works where <code>//</code> is blocked.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>each form is refused or stays on the same site.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="or-03">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">OR-03</span>Look-alike hosts and the @ trick</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>If only allowed domains pass, try <code>https://&lt;TARGET_HOST&gt;.example.org</code>, <code>https://&lt;TARGET_HOST&gt;@example.org</code> and <code>https://example.org/?&lt;TARGET_HOST&gt;</code>.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>any of them leaves the target's domain.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>only real hosts on the allowlist get through.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="or-04">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">OR-04</span>Encoding and whitespace</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>URL-encode the payload once and twice (<code>%2F%2Fexample.org</code>), and put a tab after the first slash (<code>/%09/example.org</code>).</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>an encoded or split form passes the check and the browser lands on example.org.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the server decodes once, normalises the value, and only then checks it.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="or-05">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">OR-05</span>Client-side redirects</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Search the JavaScript for <code>location</code>, <code>location.href</code>, <code>location.replace</code> and <code>window.open</code> fed from the URL. Test those parameters in a real browser.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the script sends the browser to example.org. If <code>javascript:alert(document.domain)</code> runs, report it as DOM XSS (see the <a href="xss.html">XSS page</a>).</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the script checks the value against an allowlist, or only ever uses fixed paths.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="or-06">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">OR-06</span>Login, logout and OAuth flows</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Test redirect parameters on login, logout, sign-up and email links. For OAuth, check whether <code>redirect_uri</code> may point to any path on an allowed host; if so, combine it with an open redirect on that host.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a code or token from User A's own login reaches a URL outside the site through the chain.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span><code>redirect_uri</code> must match exactly, and codes are single-use and tied to it. See the OAuth notes on the <a href="auth-bypass.html">authentication bypass page</a>.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="or-07">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">OR-07</span>Redirects that the server follows</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>If a feature fetches URLs (link previews, webhooks, imports) and only allows the target's own domain, give it the target's open redirect pointing outside.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the server follows the redirect and fetches the outside URL: an SSRF filter bypass (see the <a href="ssrf.html">SSRF page</a>).</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the fetcher does not follow redirects, or checks every hop.</p>
+            </div>
+          </li>
+        </ol>
+        <h3 id="or-evidence">Evidence to capture</h3>
+        <ul>
+          <li>The exact link, and the <code>3xx</code> reply with its <code>Location</code> header (or the script line, for client-side redirects).</li>
+          <li>A browser screenshot that ends on example.org.</li>
+          <li>For chains: each step, with User A's token or code redacted.</li>
+        </ul>
+        <h3 id="or-fix">For developers</h3>
+        <p><strong>Principle:</strong> Never redirect to a raw value from the request. Prefer fixed destinations chosen by an ID; otherwise parse the URL and allow only paths on this site or exact, trusted hosts.</p>
+        <div class="code-block">
+          <div class="code-block-header"><span>Python — accept same-site paths or exact allowlisted hosts</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>from urllib.parse import urlsplit
+
+ALLOWED_HOSTS = {"example.com", "www.example.com"}
+
+def safe_next(value, default="/"):
+    # Drop control characters (browsers ignore tabs and newlines) and treat \ like /.
+    value = "".join(ch for ch in (value or "") if ch &gt;= " ").replace("\\", "/")
+    parts = urlsplit(value)
+    if not parts.scheme and not parts.netloc and value.startswith("/") and not value.startswith("//"):
+        return value                       # a path on this site
+    if parts.scheme == "https" and parts.hostname in ALLOWED_HOSTS:
+        return value                       # an exact, trusted host
+    return default</code></pre>
+        </div>
+        <p>OWASP guidance: <a href="https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html" target="_blank" rel="noopener">Unvalidated Redirects and Forwards Cheat Sheet</a>. More fixes are listed under Remediation Guidance below.</p>
+        <p class="related-checklists"><strong>Related checklists:</strong> <a href="auth-bypass.html">Authentication bypass (OAuth)</a> &middot; <a href="ssrf.html">SSRF</a> &middot; <a href="../cloud/subdomain-takeover.html#checklist-subdomain-takeover">Subdomain takeover</a></p>
+      </section>
+      <section class="section">
+        <h2 id="example-payloads">Example Payloads</h2>
+        <div class="code-block">
+          <div class="code-block-header"><span>Intruder payload list (destination: example.org)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>https://example.org
+//example.org
+/\example.org
+\/example.org
+https:example.org
+https://&lt;TARGET_HOST&gt;.example.org
+https://&lt;TARGET_HOST&gt;@example.org
+https://example.org/?&lt;TARGET_HOST&gt;
+%2F%2Fexample.org
+/%09/example.org
+javascript:alert(document.domain)</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>curl — see where a redirect points without following it</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>curl -s -o /dev/null -w '%{http_code} %{redirect_url}\n' '&lt;TARGET_URL&gt;/logout?next=//example.org'</code></pre>
+        </div>
+      </section>
+      <section class="section">
+        <h2 id="burp-suite-walkthrough-a-logout-redirect-that-trusts-starts-with">Burp Suite Walkthrough: A Logout Redirect That Trusts "Starts With /"</h2>
+        <p>The logout link sends users back to a path on the site. The check only makes sure the value starts with a slash.</p>
+        <div class="burp-walkthrough">
+          <div>
+            <div class="burp-panel-header is-response"><svg class="icon"><use href="#icon-response"></use></svg> Request #1 — normal use</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request / response</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>GET /logout?next=/goodbye HTTP/1.1
+Host: app.example.com
+
+HTTP/1.1 302 Found
+Location: /goodbye</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">next=/goodbye</span><span class="bwhat">A normal path on the same site. This is what the developers had in mind.</span></li>
+            </ul>
+          </div>
+          <div>
+            <div class="burp-panel-header is-response"><svg class="icon"><use href="#icon-response"></use></svg> Request #2 — Repeater-edited</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request / response</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>GET /logout?next=//example.org HTTP/1.1
+Host: app.example.com
+
+HTTP/1.1 302 Found
+Location: //example.org</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">next=//example.org</span><span class="bwhat">Still starts with a slash, so it passes the check.</span></li>
+              <li><span class="bkey">Location: //example.org</span><span class="bwhat">Browsers read <code>//example.org</code> as "same scheme, other host". The user leaves the site. Any attacker domain works the same way.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+      <section class="section">
+        <h2 id="different-on-different-tech-stacks">Different On Different Tech Stacks</h2>
+        <div class="stack-grid">
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Node.js / Express</div>
+            <p><code>res.redirect(req.query.next)</code> redirects anywhere. Run the value through an allowlist function first.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Django</div>
+            <p><code>url_has_allowed_host_and_scheme()</code> is the built-in check that the login view uses for <code>next</code>. Custom views that redirect without it are the usual problem.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Spring</div>
+            <p>Returning <code>"redirect:" + param</code> from a controller redirects anywhere the parameter says.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Ruby on Rails</div>
+            <p>Since Rails 7.0, new apps raise an error when <code>redirect_to</code> points at another host, unless the code passes <code>allow_other_host: true</code>. Older or upgraded apps may have the check turned off.</p>
+          </div>
+        </div>
+      </section>
+      <section class="section">
+        <h2 id="detection-tips">Detection Tips</h2>
+        <table class="detect-table">
+          <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
+          <tbody>
+            <tr><td>Parameter hunt</td><td>Burp history search for redirect-style parameters and values that start with <code>http</code> or <code>/</code>.</td></tr>
+            <tr><td>Bypass list</td><td>The Intruder list above against each parameter, with redirect following off.</td></tr>
+            <tr><td>Client code</td><td>JavaScript that assigns URL parameters to <code>location</code> or <code>window.open</code>.</td></tr>
+            <tr><td>Chains</td><td>OAuth <code>redirect_uri</code> rules and server-side URL fetchers.</td></tr>
+            <tr><td>Automated</td><td>Scanners find simple reflected redirects. Bypasses and chains need manual work.</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section class="section">
+        <h2 id="defenses-that-fail">Defenses That Fail</h2>
+        <ul>
+          <li><strong>"Starts with /"</strong>: beaten by <code>//</code> and <code>/\</code>.</li>
+          <li><strong>"Contains" or "ends with" our domain</strong>: beaten by look-alike hosts and query strings.</li>
+          <li><strong>Blocking the word <code>http</code></strong>: <code>//example.org</code> has none.</li>
+          <li><strong>Checking before decoding</strong>, or checking on the server while the browser parses differently.</li>
+          <li><strong>Validating only in JavaScript</strong> while the server redirects anyway.</li>
+        </ul>
+      </section>
+      <section class="section">
+        <h2 id="remediation-guidance">Remediation Guidance</h2>
+        <ul>
+          <li>Use fixed destinations chosen by a short ID (<code>?next=orders</code>) instead of raw URLs when you can.</li>
+          <li>Otherwise parse the value with a real URL parser, and allow only paths on this site or exact hosts on an allowlist.</li>
+          <li>Remove control characters and treat backslashes as slashes before checking, as browsers do.</li>
+          <li>For links to other sites, show a "you are leaving" page.</li>
+          <li>For OAuth, require an exact <code>redirect_uri</code> match.</li>
+        </ul>
+      </section>
+      <section class="section">
+        <h2 id="reference-links">Reference Links</h2>
+        <ul class="ref-list">
+          <li><a href="https://cheatsheetseries.owasp.org/cheatsheets/Unvalidated_Redirects_and_Forwards_Cheat_Sheet.html" target="_blank" rel="noopener">OWASP — Unvalidated Redirects and Forwards Cheat Sheet</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://portswigger.net/web-security/dom-based/open-redirection" target="_blank" rel="noopener">PortSwigger — DOM-based open redirection</a><span class="ref-source">PortSwigger</span></li>
+          <li><a href="https://portswigger.net/kb/issues/00500100_open-redirection-reflected" target="_blank" rel="noopener">PortSwigger — Open redirection (reflected)</a><span class="ref-source">PortSwigger</span></li>
+        </ul>
+      </section>
+      <section class="related-pages">
+        <h2 id="related-pages"><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="ssrf.html"><span>Server-Side Request Forgery (SSRF)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="xss.html"><span>Cross-Site Scripting (XSS)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="auth-bypass.html"><span>Authentication Bypass</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../cloud/subdomain-takeover.html"><span>Subdomain Takeover &amp; Broken-Link Hijacking</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+      </section>
+
+      <div class="mark-understood" data-page-id="open-redirect">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I've read this and understand how to test for open redirects.</label>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>

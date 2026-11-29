@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>CORS Misconfiguration — VAPT_Notes</title>
+<meta name="description" content="How to test CORS: a reflected Origin with credentials, the null origin, weak origin checks and missing Vary: Origin, with a safe browser proof and fixes." />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content">
+      <h1>CORS Misconfiguration <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">Web App Vulns</span>
+        Last updated: 2026-11-30
+        <span class="page-id">Page ID: <code>cors</code></span>
+        <span class="meta-badges"><span class="badge sev-high"><svg class="icon"><use href="#icon-warning"></use></svg><span class="badge-label">Severity:</span> High</span><span class="badge diff-intermediate"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Intermediate</span></span>
+      </p>
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">CORS is the browser rule that decides which other websites may read answers from your site. A misconfiguration lets an attacker's site read a logged-in user's private data.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Think of it like...</span><p>A receptionist who shares files with anyone who says "I'm calling from head office", without checking.</p></div>
+          <div class="simple-card example"><span class="simple-label">Real-life example</span><p>An API copies any <code>Origin</code> header into <code>Access-Control-Allow-Origin</code> and allows credentials. Visitors to the attacker's page have their profile and API keys read.</p></div>
+          <div class="simple-card impact"><span class="simple-label">What can go wrong</span><p>Theft of whatever a logged-in user can see: personal data, tokens, CSRF tokens, internal data.</p></div>
+        </div>
+      </aside>
+      <section class="section">
+        <h2 id="how-the-attack-happens">How the Attack Happens</h2>
+        <ol class="flow">
+          <li class="flow-step who-victim"><span class="flow-who">1. Victim</span><span class="flow-what">Is logged in to the target site.</span></li>
+          <li class="flow-step who-victim"><span class="flow-who">2. Victim</span><span class="flow-what">Opens a page the attacker made.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">3. Attacker's page</span><span class="flow-what">Calls the target's API with the victim's cookies; the server says this origin may read the reply.</span></li>
+          <li class="flow-step who-safe"><span class="flow-who">4. Result</span><span class="flow-what">The attacker's script reads the private data.</span></li>
+        </ol>
+      </section>
+      <div class="quick-ref">
+        <div class="quick-ref-title"><svg class="icon"><use href="#icon-key"></use></svg> Remember These 4 Things</div>
+        <ul><li><svg class="icon"><use href="#icon-tip"></use></svg><span>The danger is a <em>reflected</em> or loosely matched origin <em>plus</em> <code>Access-Control-Allow-Credentials: true</code>.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span><code>Access-Control-Allow-Origin: *</code> with credentials is refused by browsers. <code>*</code> on its own is fine for public data.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>CORS does not stop requests being sent. It only decides whether the attacker's script may read the answer.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>It only leaks what the browser sends by itself, usually cookies. Tokens kept in JavaScript are not sent for the attacker.</span></li></ul>
+      </div>
+      <section class="section">
+        <h2 id="explanation">Explanation</h2>
+        <p>
+          Browsers follow the <strong>same-origin policy</strong>: a script on one site may send requests to
+          another site, but may not read the answers. CORS (Cross-Origin Resource Sharing) lets a server
+          relax that rule with response headers. <code>Access-Control-Allow-Origin</code> names the origin
+          that may read the answer. <code>Access-Control-Allow-Credentials: true</code> allows that, even
+          for requests that carry the user's cookies.
+        </p>
+        <p>
+          Trouble starts when a server builds the allowed origin on the fly from the request's
+          <code>Origin</code> header: it copies everything, matches it with a sloppy pattern, trusts
+          <code>null</code>, or trusts every subdomain. Scanners spot a reflected header easily. Deciding
+          whether it leaks anything real (cookies, <code>SameSite</code>, what the endpoint returns) takes a person.
+        </p>
+      </section>
+      <section class="section">
+        <h2 id="how-it-works">How It Works</h2>
+        <ul>
+          <li><strong>Reflected origin</strong>: the server copies any <code>Origin</code> into <code>Access-Control-Allow-Origin</code> and allows credentials.</li>
+          <li><strong>Trusted <code>null</code></strong>: sandboxed iframes, <code>data:</code> URLs and some redirects send <code>Origin: null</code>, so allowing it allows anyone.</li>
+          <li><strong>Sloppy matching</strong>: <code>endsWith("example.com")</code> also matches <code>attackerexample.com</code>; a regex like <code>example.com</code> without anchors or an escaped dot matches <code>example.com.attacker.example</code>.</li>
+          <li><strong>All subdomains trusted</strong>: one XSS or takeover on any subdomain, or a plain-HTTP subdomain on a hostile network, unlocks the API.</li>
+          <li><strong>No <code>Vary: Origin</code></strong>: a cache stores the reply for one origin and serves it to others.</li>
+          <li><strong>CORS used as CSRF protection</strong>: it is not. Requests are still sent; see the <a href="csrf.html">CSRF page</a>.</li>
+        </ul>
+      </section>
+      <section class="section">
+        <h2 id="checklist-cors">Step-by-Step: CORS Checklist</h2>
+        <p>Seven checks, cheapest first. CORS-01 finds the endpoints worth testing. CORS-07 proves impact in a real browser.</p>
+        <table class="detect-table">
+          <thead><tr><th>Mapping</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td>Checklist</td><td><code>CORS</code> on page <code>cors</code>; checks <code>CORS-01</code> to <code>CORS-07</code></td></tr>
+            <tr><td>WSTG</td><td><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/11-Client-side_Testing/07-Testing_Cross_Origin_Resource_Sharing" target="_blank" rel="noopener">WSTG-v42-CLNT-07 Testing Cross Origin Resource Sharing</a> (same ID in latest)</td></tr>
+            <tr><td>API Top 10</td><td><a href="https://api-security.owasp.org/editions/2023/en/0xa8-security-misconfiguration/" target="_blank" rel="noopener">API8:2023 Security Misconfiguration</a></td></tr>
+            <tr><td>Top 10</td><td><a href="https://top10.owasp.org/2025/A02_2025-Security_Misconfiguration/" target="_blank" rel="noopener">A02:2025 Security Misconfiguration</a> (CWE-942 is mapped here)</td></tr>
+            <tr><td>CWE</td><td>CWE-942 Permissive Cross-domain Security Policy with Untrusted Domains; CWE-346 Origin Validation Error</td></tr>
+            <tr><td>Last reviewed</td><td>2026-11-30</td></tr>
+          </tbody>
+        </table>
+        <h3 id="cors-before">Before you start</h3>
+        <ul>
+          <li>User A, logged in, and a list of endpoints that return private data (profile, API keys, settings, internal lists).</li>
+          <li>How the app logs users in: with cookies (CORS can leak data) or with an <code>Authorization</code> header set by JavaScript (CORS usually cannot, because the attacker's page cannot add your token).</li>
+          <li>curl, Burp Repeater, and somewhere to host a test page on a different origin.</li>
+        </ul>
+        <h3 id="cors-checks">Checks, cheapest first</h3>
+        <ol class="workflow-steps">
+          <li class="workflow-step" id="cors-01">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">CORS-01</span>Find endpoints that answer with CORS headers</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Send each private endpoint with <code>Origin: https://&lt;TARGET_HOST&gt;</code> (the site's own origin). Look for <code>Access-Control-Allow-Origin</code> and <code>Access-Control-Allow-Credentials</code> in the reply.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the reply carries CORS headers on an endpoint that returns private data. That endpoint is in scope for the next checks.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>there are no CORS headers at all. Browsers then refuse to let other sites read the reply.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="cors-02">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">CORS-02</span>Reflected origin</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Resend with <code>Origin: https://attacker.example</code>.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the reply says <code>Access-Control-Allow-Origin: https://attacker.example</code> together with <code>Access-Control-Allow-Credentials: true</code>.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the header is missing or fixed to the site's own origin, or the origin is reflected <em>without</em> credentials on a reply that holds no private data.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="cors-03">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">CORS-03</span>The <code>null</code> origin</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Resend with <code>Origin: null</code>.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span><code>null</code> is allowed with credentials. Any page can send <code>Origin: null</code> from a sandboxed iframe.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span><code>null</code> is refused.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="cors-04">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">CORS-04</span>Weak origin matching</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Try look-alikes of an allowed origin: <code>https://&lt;TARGET_HOST&gt;.attacker.example</code>, <code>https://attacker&lt;TARGET_HOST&gt;</code>, and, if the allowed origin is <code>www.example.com</code>, <code>https://wwwxexample.com</code> (an unescaped dot in a regex matches any character). Also try the plain <code>http://</code> version of an allowed origin.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a look-alike you could register is allowed with credentials.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>only exact, listed origins are allowed.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="cors-05">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">CORS-05</span>Subdomains</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Try <code>Origin: https://anything.&lt;TARGET_DOMAIN&gt;</code> and an HTTP subdomain.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>every subdomain is trusted with credentials. Any XSS or <a href="../cloud/subdomain-takeover.html">subdomain takeover</a> on any subdomain can then read this API. Report it with that chain, or as hardening if you found no weak subdomain.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>only specific, needed subdomains are trusted, and only over HTTPS.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="cors-06">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">CORS-06</span>Caching without <code>Vary: Origin</code></span>
+              <p class="check-line"><span class="check-label is-do">Do</span>If the allowed origin changes per request, look for <code>Vary: Origin</code> and for caching signs (<code>Cache-Control</code>, <code>Age</code>, CDN cache headers).</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a cacheable reply with a changing <code>Access-Control-Allow-Origin</code> has no <code>Vary: Origin</code>, so a cache can hand one origin's permission to another.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span><code>Vary: Origin</code> is set, or the reply is not cached (<code>Cache-Control: no-store</code> or <code>private</code>).</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="cors-07">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">CORS-07</span>Proof in a real browser</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Host the PoC under Example Payloads on an origin the server wrongly trusts (or use the sandboxed-iframe version for <code>null</code>). Open it in the browser where User A is logged in.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the page reads User A's private data. Show one harmless field only, such as User A's username.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the browser sends no cookie, so nothing private comes back. <code>SameSite=Lax</code> or <code>Strict</code> cookies are never sent on these requests, Safari blocks third-party cookies and Firefox partitions them. The misconfiguration is still real: report it as low.</p>
+            </div>
+          </li>
+        </ol>
+        <h3 id="cors-evidence">Evidence to capture</h3>
+        <ul>
+          <li>The request with the test <code>Origin</code> and the response headers (curl or Repeater).</li>
+          <li>The session cookie's <code>SameSite</code> value.</li>
+          <li>The PoC page, what it read (one harmless field), and the browser name and version.</li>
+          <li>For CORS-05: the subdomain chain you used, or a note that you found no weak subdomain.</li>
+        </ul>
+        <h3 id="cors-fix">For developers</h3>
+        <p><strong>Principle:</strong> Allow only exact, listed origins. Never copy the request's Origin into the reply, never allow <code>null</code>, and send <code>Vary: Origin</code> whenever the answer depends on it.</p>
+        <div class="code-block">
+          <div class="code-block-header"><span>Express — exact allowlist; credentials only for listed origins</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>const ALLOWED = new Set(["https://app.example.com", "https://admin.example.com"]);
+
+app.use((req, res, next) =&gt; {
+  const origin = req.get("Origin");
+  res.vary("Origin");                       // caches must key on Origin
+  if (origin &amp;&amp; ALLOWED.has(origin)) {      // exact string match only
+    res.set("Access-Control-Allow-Origin", origin);
+    res.set("Access-Control-Allow-Credentials", "true");
+  }
+  next();                                   // any other origin: no CORS headers at all
+});</code></pre>
+        </div>
+        <p>OWASP guidance: <a href="https://cheatsheetseries.owasp.org/cheatsheets/CORS_Security_Cheat_Sheet.html" target="_blank" rel="noopener">CORS Security Cheat Sheet</a>. More fixes are listed under Remediation Guidance below.</p>
+        <p class="related-checklists"><strong>Related checklists:</strong> <a href="csrf.html#checklist-csrf">CSRF (CORS does not stop requests being sent)</a> &middot; <a href="../cloud/subdomain-takeover.html#checklist-subdomain-takeover">Subdomain takeover</a> &middot; <a href="security-headers.html#checklist-security-headers">Security headers</a></p>
+      </section>
+      <section class="section">
+        <h2 id="example-payloads">Example Payloads</h2>
+        <div class="code-block">
+          <div class="code-block-header"><span>curl — try several origins against one endpoint</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>for o in https://attacker.example null https://&lt;TARGET_HOST&gt;.attacker.example http://&lt;TARGET_HOST&gt;; do
+  echo "== Origin: $o"
+  curl -s -o /dev/null -D - -H "Origin: $o" -H 'Cookie: &lt;SESSION_COOKIE&gt;' &lt;TARGET_URL&gt;/api/me \
+    | grep -iE '^access-control-allow-(origin|credentials)|^vary'
+done</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Browser PoC — host it on the wrongly trusted origin</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>&lt;!doctype html&gt;
+&lt;html&gt;&lt;body&gt;
+&lt;pre id="out"&gt;Loading...&lt;/pre&gt;
+&lt;script&gt;
+  fetch("&lt;TARGET_URL&gt;/api/me", { credentials: "include" })
+    .then(r =&gt; r.json())
+    // Show one harmless field as proof. Never send the data anywhere.
+    .then(d =&gt; { document.getElementById("out").textContent = "Read username: " + d.username; })
+    .catch(e =&gt; { document.getElementById("out").textContent = "Blocked: " + e; });
+&lt;/script&gt;
+&lt;/body&gt;&lt;/html&gt;</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>PoC for a trusted null origin (sandboxed iframe)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>&lt;iframe sandbox="allow-scripts" srcdoc="&lt;script&gt;
+  fetch('&lt;TARGET_URL&gt;/api/me', { credentials: 'include' })
+    .then(r =&gt; r.text())
+    .then(t =&gt; { document.body.textContent = t.slice(0, 80); });
+&lt;/script&gt;"&gt;&lt;/iframe&gt;</code></pre>
+        </div>
+      </section>
+      <section class="section">
+        <h2 id="burp-suite-walkthrough-a-profile-api-that-reflects-any-origin">Burp Suite Walkthrough: A Profile API That Reflects Any Origin</h2>
+        <p>User A is logged in. The request is sent from Repeater with a made-up attacker origin.</p>
+        <div class="burp-walkthrough">
+          <div>
+            <div class="burp-panel-header is-request"><svg class="icon"><use href="#icon-request"></use></svg> Request — an attacker origin added</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>GET /api/me HTTP/1.1
+Host: api.example.com
+Origin: https://attacker.example
+Cookie: session=usr1002sessiontoken</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">Origin: https://attacker.example</span><span class="bwhat">A site the company has never heard of. A safe server would ignore it and send no CORS headers.</span></li>
+            </ul>
+          </div>
+          <div>
+            <div class="burp-panel-header is-response"><svg class="icon"><use href="#icon-response"></use></svg> Response — permission granted to the attacker</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw response</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>HTTP/1.1 200 OK
+Content-Type: application/json
+Access-Control-Allow-Origin: https://attacker.example
+Access-Control-Allow-Credentials: true
+
+{"username":"tester-a","email":"tester-a@example.com","apiKey":"sk_test_redacted"}</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">Access-Control-Allow-Origin</span><span class="bwhat">The server copied the request's origin. It would have copied any value.</span></li>
+              <li><span class="bkey">Allow-Credentials: true</span><span class="bwhat">Together with the copied origin, this lets a script on attacker.example read this reply when the victim's browser sends its cookies.</span></li>
+              <li><span class="bkey">what to check next</span><span class="bwhat">The session cookie's <code>SameSite</code> value and the browser. If the cookie is <code>SameSite=None</code>, Chrome sends it and the leak is real (CORS-07).</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+      <section class="section">
+        <h2 id="different-on-different-tech-stacks">Different On Different Tech Stacks</h2>
+        <div class="stack-grid">
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Node.js / Express</div>
+            <p>With the <code>cors</code> package, <code>cors({ origin: true, credentials: true })</code> reflects every origin. That one line is the whole bug. Pass an array or a function that checks an exact list.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Spring</div>
+            <p><code>allowedOriginPatterns("*")</code> with <code>allowCredentials(true)</code> echoes any origin back. Spring refuses <code>allowedOrigins("*")</code> with credentials, which is why teams reach for the pattern version.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Django</div>
+            <p>With <code>django-cors-headers</code>, <code>CORS_ALLOW_ALL_ORIGINS = True</code> plus <code>CORS_ALLOW_CREDENTIALS = True</code> echoes the request's origin. Check <code>CORS_ALLOWED_ORIGIN_REGEXES</code> for unanchored patterns too.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Proxies and gateways</div>
+            <p>An nginx line like <code>add_header Access-Control-Allow-Origin $http_origin;</code> reflects every origin. The same mistake appears in API gateway mapping templates.</p>
+          </div>
+        </div>
+      </section>
+      <section class="section">
+        <h2 id="detection-tips">Detection Tips</h2>
+        <table class="detect-table">
+          <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
+          <tbody>
+            <tr><td>Origin sweep</td><td>The curl loop above against every private endpoint, with attacker, null, look-alike and HTTP origins.</td></tr>
+            <tr><td>Credentials</td><td>Note <code>Access-Control-Allow-Credentials</code> and the session cookie's <code>SameSite</code> value.</td></tr>
+            <tr><td>Caching</td><td><code>Vary: Origin</code> on any reply whose CORS header changes.</td></tr>
+            <tr><td>Browser proof</td><td>The PoC in Chrome, Firefox and Safari while logged in.</td></tr>
+            <tr><td>Automated</td><td>Burp Scanner and other tools flag reflected origins. You still confirm the leak.</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section class="section">
+        <h2 id="defenses-that-fail">Defenses That Fail</h2>
+        <ul>
+          <li><strong><code>origin.includes("example.com")</code> or <code>endsWith</code> without a dot</strong>: look-alike domains pass.</li>
+          <li><strong>Regexes without anchors or escaped dots</strong>: <code>^https://(www.)?example.com</code> also matches <code>https://wwwxexample.com</code> and <code>https://example.com.attacker.example</code>.</li>
+          <li><strong>Allowing <code>null</code> for local files or development</strong>: attackers can send it too.</li>
+          <li><strong>"Fixing" <code>*</code> plus credentials by reflecting the origin</strong>: browsers refused the first version for good reason.</li>
+          <li><strong>Treating CORS as CSRF protection</strong>: the request still reaches the server.</li>
+        </ul>
+      </section>
+      <section class="section">
+        <h2 id="remediation-guidance">Remediation Guidance</h2>
+        <ul>
+          <li>Keep an exact list of trusted origins and compare whole strings. Send no CORS headers for anything else.</li>
+          <li>Allow credentials only for origins that truly need them. Public data can use <code>*</code> without credentials.</li>
+          <li>Never allow <code>null</code>.</li>
+          <li>Send <code>Vary: Origin</code> whenever the CORS headers depend on the request.</li>
+          <li>Trust specific subdomains over HTTPS only, and keep those subdomains free of XSS and takeovers.</li>
+          <li>Keep CSRF defenses: CORS controls reading, not sending.</li>
+        </ul>
+      </section>
+      <section class="section">
+        <h2 id="reference-links">Reference Links</h2>
+        <ul class="ref-list">
+          <li><a href="https://cheatsheetseries.owasp.org/cheatsheets/CORS_Security_Cheat_Sheet.html" target="_blank" rel="noopener">OWASP — CORS Security Cheat Sheet</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://portswigger.net/web-security/cors" target="_blank" rel="noopener">PortSwigger — Cross-origin resource sharing (CORS)</a><span class="ref-source">PortSwigger</span></li>
+          <li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Guides/CORS" target="_blank" rel="noopener">MDN — Cross-Origin Resource Sharing (CORS)</a><span class="ref-source">MDN</span></li>
+        </ul>
+      </section>
+      <section class="related-pages">
+        <h2 id="related-pages"><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="security-headers.html"><span>Security Headers &amp; Clickjacking</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="csrf.html"><span>Cross-Site Request Forgery (CSRF)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../cloud/subdomain-takeover.html"><span>Subdomain Takeover &amp; Broken-Link Hijacking</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../../header-analyzer.html"><span>Header Analyzer (tool)</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+      </section>
+
+      <div class="mark-understood" data-page-id="cors">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I've read this and understand how to test for CORS misconfiguration.</label>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>

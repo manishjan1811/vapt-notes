@@ -20,6 +20,7 @@
       <p class="page-meta">
         <span class="category-chip">Web App Vulns</span>
         Last updated: 2026-11-29
+        <span class="page-id">Page ID: <code>xss</code></span>
         <span class="meta-badges"><span class="badge sev-high"><svg class="icon"><use href="#icon-warning"></use></svg><span class="badge-label">Severity:</span> High</span><span class="badge diff-intermediate"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Intermediate</span></span>
       </p>
       <aside class="simple-box">
@@ -33,7 +34,7 @@
       </aside>
 
       <section class="section">
-        <h2>How the Attack Happens</h2>
+        <h2 id="how-the-attack-happens">How the Attack Happens</h2>
         <ol class="flow">
           <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Types hidden code into a comment box or a link.</span></li>
           <li class="flow-step who-app"><span class="flow-who">2. Website</span><span class="flow-what">Saves it and shows it on the page, without cleaning it first.</span></li>
@@ -48,7 +49,7 @@
       </div>
 
       <section class="section">
-        <h2>Explanation</h2>
+        <h2 id="explanation">Explanation</h2>
         <p>
           Cross-Site Scripting (XSS) happens when a website puts user text into a page without
           cleaning it first. An attacker can then slip in their own script. A script is a small
@@ -72,7 +73,7 @@
 
 
       <section class="section">
-        <h2>How It Works</h2>
+        <h2 id="how-it-works">How It Works</h2>
         <p>
           The cause is always the same. Text from a user goes into a page, and nobody makes it
           safe on the way. Making text safe is called <em>escaping</em>. It turns characters like
@@ -92,7 +93,7 @@
       </section>
 
       <section class="section">
-        <h2>Step-by-Step: How To Test For It</h2>
+        <h2 id="step-by-step-how-to-test-for-it">Step-by-Step: How To Test For It</h2>
         <ol class="workflow-steps">
           <li class="workflow-step">
             <span class="step-num"></span>
@@ -133,7 +134,7 @@
       </section>
 
       <section class="section">
-        <h2>Example Payloads</h2>
+        <h2 id="example-payloads">Example Payloads</h2>
         <p>Copy these into a field you control. Only test sites you have permission to test.</p>
 
         <div class="code-block">
@@ -165,7 +166,7 @@
       </section>
 
       <section class="section">
-        <h2>Burp Suite Walkthrough: Finding a Stored XSS</h2>
+        <h2 id="burp-suite-walkthrough-finding-a-stored-xss">Burp Suite Walkthrough: Finding a Stored XSS</h2>
         <p>Here is a comment box that doesn't clean what people type. First, the attacker posts a comment that contains a script:</p>
         <div class="burp-walkthrough">
           <div>
@@ -205,7 +206,7 @@ Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'
       </section>
 
       <section class="section">
-        <h2>Different On Different Tech Stacks</h2>
+        <h2 id="different-on-different-tech-stacks">Different On Different Tech Stacks</h2>
         <div class="stack-grid">
           <div class="stack-card">
             <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> WordPress</div>
@@ -227,7 +228,7 @@ Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'
       </section>
 
       <section class="section">
-        <h2>Detection Tips</h2>
+        <h2 id="detection-tips">Detection Tips</h2>
         <table class="detect-table">
           <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
           <tbody>
@@ -240,7 +241,7 @@ Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'
       </section>
 
       <section class="section">
-        <h2>Common WAF/Filter Bypasses</h2>
+        <h2 id="common-waf-filter-bypasses">Common WAF/Filter Bypasses</h2>
         <p>Sites often try to block XSS with a filter. Filters can be tricked:</p>
         <ul>
           <li>Change the letter case or nest the tags: <code>&lt;ScRiPt&gt;</code>, <code>&lt;scr&lt;script&gt;ipt&gt;</code></li>
@@ -257,7 +258,7 @@ Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'
 
 
       <section class="section">
-        <h2>Remediation Guidance</h2>
+        <h2 id="remediation-guidance">Remediation Guidance</h2>
         <ul>
           <li>Make text safe (escape it) at the moment you put it on the page. Use the right kind of escaping for HTML, JavaScript, links or CSS.</li>
           <li>Use a template system that escapes text automatically. Avoid "raw output" settings.</li>
@@ -268,7 +269,7 @@ Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'
       </section>
 
       <section class="section">
-        <h2>Reference Links</h2>
+        <h2 id="reference-links">Reference Links</h2>
         <ul class="ref-list">
           <li><a href="https://community.owasp.org/attacks/xss/" target="_blank" rel="noopener">OWASP — Cross Site Scripting</a><span class="ref-source">OWASP</span></li>
           <li><a href="https://portswigger.net/web-security/cross-site-scripting" target="_blank" rel="noopener">PortSwigger — XSS Academy</a><span class="ref-source">PortSwigger</span></li>
@@ -276,8 +277,8 @@ Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'
         </ul>
       </section>
       <section class="related-pages">
-        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
-        <div class="related-grid"><a class="related-card" href="csrf.html"><span>Cross-Site Request Forgery (CSRF)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="session-flaws.html"><span>Session Management Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="idor.html"><span>Insecure Direct Object Reference (IDOR)</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+        <h2 id="related-pages"><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="csrf.html"><span>Cross-Site Request Forgery (CSRF)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="session-flaws.html"><span>Session Management Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="idor.html"><span>Insecure Direct Object Reference (IDOR)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="security-headers.html"><span>Security Headers &amp; Clickjacking</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
       </section>
 
       <div class="mark-understood" data-page-id="xss">

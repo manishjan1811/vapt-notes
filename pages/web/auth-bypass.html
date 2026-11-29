@@ -20,6 +20,7 @@
       <p class="page-meta">
         <span class="category-chip">Web App Vulns</span>
         Last updated: 2026-11-30
+        <span class="page-id">Page ID: <code>auth-bypass</code></span>
         <span class="meta-badges"><span class="badge sev-critical"><svg class="icon"><use href="#icon-danger"></use></svg><span class="badge-label">Severity:</span> Critical</span><span class="badge diff-intermediate"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Intermediate</span></span>
       </p>
       <aside class="simple-box">
@@ -33,7 +34,7 @@
       </aside>
 
       <section class="section">
-        <h2>How the Attack Happens</h2>
+        <h2 id="how-the-attack-happens">How the Attack Happens</h2>
         <ol class="flow">
           <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Finds a login step that can be skipped.</span></li>
           <li class="flow-step who-attacker"><span class="flow-who">2. Attacker</span><span class="flow-what">Goes straight to the page behind that step.</span></li>
@@ -49,7 +50,7 @@
 
 
       <section class="section">
-        <h2>Explanation</h2>
+        <h2 id="explanation">Explanation</h2>
         <p>
           Authentication bypass covers any flaw that lets an attacker reach a logged-in page, or act
           as another user, without the right proof. This is different from guessing a password over
@@ -65,7 +66,7 @@
 
 
       <section class="section">
-        <h2>How It Works</h2>
+        <h2 id="how-it-works">How It Works</h2>
         <ul>
           <li><strong>SQLi-based auth bypass</strong> &mdash; the login query glues in your text directly. A tricky username comments out the password check entirely.</li>
           <li><strong>JWT alg:none</strong> &mdash; a JWT is a signed login token. If the server trusts the token's own type label and accepts <code>"alg":"none"</code>, an attacker can submit an unsigned token with any claim they like, such as <code>"role":"admin"</code>. The server then accepts it as real.</li>
@@ -77,7 +78,7 @@
       </section>
 
       <section class="section">
-        <h2>Step-by-Step: How To Test For It</h2>
+        <h2 id="step-by-step-how-to-test-for-it">Step-by-Step: How To Test For It</h2>
         <ol class="workflow-steps">
           <li class="workflow-step">
             <span class="step-num"></span>
@@ -118,7 +119,7 @@
       </section>
 
       <section class="section">
-        <h2>Example Payloads</h2>
+        <h2 id="example-payloads">Example Payloads</h2>
         <div class="code-block">
           <div class="code-block-header"><span>SQLi-based login bypass</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code>username: admin'-- -
@@ -160,7 +161,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>Burp Suite Walkthrough: A Session Cookie Issued Before OTP Verification</h2>
+        <h2 id="burp-suite-walkthrough-a-session-cookie-issued-before-otp-verification">Burp Suite Walkthrough: A Session Cookie Issued Before OTP Verification</h2>
         <p>This two-step login hands out a full session cookie after step one (password). It does this before step two (the code) is ever checked:</p>
         <div class="burp-walkthrough">
           <div>
@@ -205,7 +206,7 @@ Content-Type: text/html; charset=utf-8
       </section>
 
       <section class="section">
-        <h2>Different On Different Tech Stacks</h2>
+        <h2 id="different-on-different-tech-stacks">Different On Different Tech Stacks</h2>
         <div class="stack-grid">
           <div class="stack-card">
             <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Node.js / Express</div>
@@ -227,7 +228,7 @@ Content-Type: text/html; charset=utf-8
       </section>
 
       <section class="section">
-        <h2>Detection Tips</h2>
+        <h2 id="detection-tips">Detection Tips</h2>
         <table class="detect-table">
           <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
           <tbody>
@@ -242,7 +243,7 @@ Content-Type: text/html; charset=utf-8
       </section>
 
       <section class="section">
-        <h2>Common WAF/Filter Bypasses</h2>
+        <h2 id="common-waf-filter-bypasses">Common WAF/Filter Bypasses</h2>
         <ul>
           <li><strong>Header-based bypass tricks</strong> &mdash; spoof <code>X-Original-URL</code>, <code>X-Rewrite-URL</code>, or <code>X-Forwarded-For</code> to fool a proxy or IP check that the backend blindly trusts.</li>
           <li><strong>Case or spacing tricks on alg</strong> &mdash; try <code>"alg":"None"</code>, or <code>"none "</code> with a trailing space, to slip past a strict block on the exact word "none".</li>
@@ -257,7 +258,7 @@ Content-Type: text/html; charset=utf-8
 
 
       <section class="section">
-        <h2>Remediation Guidance</h2>
+        <h2 id="remediation-guidance">Remediation Guidance</h2>
         <ul>
           <li>Always use parameterized queries for login checks. Never glue a password into SQL text.</li>
           <li>Set the allowed JWT algorithm yourself on the server. Never trust the token's own type label.</li>
@@ -270,7 +271,7 @@ Content-Type: text/html; charset=utf-8
       </section>
 
       <section class="section">
-        <h2>Reference Links</h2>
+        <h2 id="reference-links">Reference Links</h2>
         <ul class="ref-list">
           <li><a href="https://owasp.org/projects/top-ten" target="_blank" rel="noopener">OWASP Top 10 — Identification and Authentication Failures</a><span class="ref-source">OWASP</span></li>
           <li><a href="https://portswigger.net/web-security/authentication" target="_blank" rel="noopener">PortSwigger — Authentication Academy</a><span class="ref-source">PortSwigger</span></li>
@@ -278,7 +279,7 @@ Content-Type: text/html; charset=utf-8
         </ul>
       </section>
       <section class="related-pages">
-        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <h2 id="related-pages"><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
         <div class="related-grid"><a class="related-card" href="../api/jwt.html"><span>JWT Attacks</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="session-flaws.html"><span>Session Management Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="idor.html"><span>Insecure Direct Object Reference (IDOR)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="brute-force-login.html"><span>Brute-Force Login &amp; Weak Lockout</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
       </section>
 
