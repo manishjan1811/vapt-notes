@@ -95,6 +95,13 @@
           Supabase page updated for Supabase's 2026 changes: the OpenAPI root now needs a secret key, and new tables are no longer exposed to <code>anon</code> automatically. Other fixes on that page: a <code>count=exact</code> partial read returns <code>206</code>; <code>revoke execute</code> must cover <code>public</code> too; RPC is probed with read-only GET first; and non-US Realtime Database URLs are covered.
           MCP page: the OWASP mapping now includes LLM01 and the Agentic Top 10, <code>~/.claude.json</code> is in the config search, and there is a data-sharing warning for Snyk Agent Scan.
         </div></div>
+        <div class="changelog-entry"><div class="date">2026-11-30</div><div class="desc">
+          <strong>Manual checklists for 11 bugs that scanners miss.</strong>
+          An honest benchmark against Broken Crystals found 11 login and business-logic bug types that no automated tool covers reliably. Each one now has a step-by-step test checklist with Burp or curl, a "How To Confirm It Is Real" section, developer fixes, and its OWASP WSTG / API Top 10 / Top 10:2025 IDs.
+          New hub page <code>pages/guide/logic-checklists.html</code> (all 11 at a glance, with links to each full checklist). New pages: <code>pages/web/brute-force-login.html</code> (lockout, rate-limit keys, username enumeration, OTP guessing), <code>pages/web/access-control.html</code> (vertical access control and BFLA), <code>pages/api/bopla.html</code> (BOPLA, mass assignment, excessive data exposure) and <code>pages/logic/business-constraints.html</code> (business limits and date manipulation).
+          Extended pages: <code>jwt.html</code> now has a 9-step checklist covering invalid signatures, <code>alg: none</code>, RS256 to HS256, weak secrets, <code>kid</code> injection and rogue <code>jwk</code> / <code>jku</code> / <code>x5u</code> / <code>x5c</code> keys; <code>idor.html</code> has an ID enumeration checklist (UUID v1, ObjectId timestamps, 403 vs 404 oracles); <code>csrf.html</code> has confirm steps and Fetch Metadata guidance. Cross-links added from the REST API, auth bypass, price manipulation and race condition pages. Six new glossary words.
+          WSTG IDs use the stable v4.2 numbering, with the "latest" draft ID where it differs or where only the draft has the test (JWT, mass assignment, API tests).
+        </div></div>
       </div>
 
       <footer class="site-footer">VAPT_Notes changelog — manually maintained, one line per page.</footer>

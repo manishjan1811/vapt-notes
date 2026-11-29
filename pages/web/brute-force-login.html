@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>Brute-Force Login &amp; Weak Lockout — VAPT_Notes</title>
+<meta name="description" content="How to safely test a login for brute-force protection: lockout, rate limits, username enumeration, OTP guessing and limiter bypasses, with Burp and curl steps and fixes." />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content">
+      <h1>Brute-Force Login &amp; Weak Lockout <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">Web App Vulns</span>
+        Last updated: 2026-11-30
+        <span class="meta-badges"><span class="badge sev-high"><svg class="icon"><use href="#icon-warning"></use></svg><span class="badge-label">Severity:</span> High</span><span class="badge diff-beginner"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Beginner</span></span>
+      </p>
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">Brute force means guessing a password, or a one-time code, again and again until one works. The bug is a login that never stops you.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Think of it like...</span><p>A combination lock that lets you try every number with no alarm and no wait. Given enough time, it always opens.</p></div>
+          <div class="simple-card example"><span class="simple-label">Real-life example</span><p>A login lets you try 5,000 wrong passwords in a row. It never slows down and never locks. The 5,001st guess, "Summer2026!", gets in.</p></div>
+          <div class="simple-card impact"><span class="simple-label">What can go wrong</span><p>Account takeover, often of an admin or a support account, without any clever trick at all.</p></div>
+        </div>
+      </aside>
+
+      <section class="section">
+        <h2>How the Attack Happens</h2>
+        <ol class="flow">
+          <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Picks a username, or learns which usernames exist.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">2. Attacker</span><span class="flow-what">Sends many password or code guesses, fast.</span></li>
+          <li class="flow-step who-app"><span class="flow-who">3. Website</span><span class="flow-what">Never locks, slows down or counts the failures properly.</span></li>
+          <li class="flow-step who-safe"><span class="flow-who">4. Result</span><span class="flow-what">One guess works and the attacker is inside.</span></li>
+        </ol>
+      </section>
+
+      <div class="quick-ref">
+        <div class="quick-ref-title"><svg class="icon"><use href="#icon-key"></use></svg> Remember These 4 Things</div>
+        <ul><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Test on your own test account only, with an attempt limit you agreed on first.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>A limit that counts per IP address only, or resets after one good login, is weak.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Check every door: web login, mobile API, old <code>/v1</code> login, one-time codes and password reset.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Different error messages or timings for real and fake usernames give the attacker a target list.</span></li></ul>
+      </div>
+
+      <section class="section">
+        <h2>Explanation</h2>
+        <p>
+          Every login is a guessing game. Defenses decide how many guesses an attacker gets.
+          With no limit, a short password list wins sooner or later. Scanners rarely report this
+          well. They do not know your lockout rules, and sending thousands of guesses at a live
+          site is not safe. So this is a manual test, done carefully.
+        </p>
+        <p>The attacks you are checking defenses against:</p>
+        <ul>
+          <li><strong>Brute force</strong> &mdash; many passwords against one account.</li>
+          <li><strong>Password spraying</strong> &mdash; one common password against many accounts, staying under each account's lock limit.</li>
+          <li><strong>Credential stuffing</strong> &mdash; username and password pairs leaked from other sites, tried here.</li>
+          <li><strong>Code guessing</strong> &mdash; trying every 4 or 6 digit OTP, or a short reset code.</li>
+        </ul>
+        <p>You do not run real spraying or stuffing against real users. You prove the missing defense on your own account, and the report explains what an attacker could do with it.</p>
+      </section>
+        <div class="callout danger">
+          <svg class="icon"><use href="#icon-danger"></use></svg>
+          <div class="callout-body"><span class="callout-title">Agree the limits before you start</span><p>Lockout tests can lock real people out, and a burst of logins can look like a real attack to the client's security team. Ask the program or client: how many attempts are allowed, which accounts to use, and when. Use only test accounts you own. Never guess passwords for accounts that are not yours.</p></div>
+        </div>
+
+      <section class="section">
+        <h2>How It Works</h2>
+        <ul>
+          <li><strong>No limit at all</strong> &mdash; the login answers every guess at full speed, forever.</li>
+          <li><strong>Per-IP limit only</strong> &mdash; the server counts failures per IP address. Spraying from many IPs, or a limiter that trusts a client-sent header like <code>X-Forwarded-For</code>, gets around it.</li>
+          <li><strong>Counter resets on success</strong> &mdash; the failure count goes back to zero after any good login from that IP. An attacker mixes in a login to their own account every few guesses.</li>
+          <li><strong>Many guesses in one request</strong> &mdash; the limit counts HTTP requests, but the server accepts a list of passwords in one JSON body, or many GraphQL aliases in one query.</li>
+          <li><strong>Username enumeration</strong> &mdash; "user not found" vs "wrong password", a different status code, or a slower reply for real users. This tells the attacker which accounts to target.</li>
+          <li><strong>Lockout leaks</strong> &mdash; "this account is locked" only shows for real accounts. That is enumeration too.</li>
+          <li><strong>Unprotected side doors</strong> &mdash; the web form has a CAPTCHA, but the mobile API login, the OTP step, or the reset-code step has no limit.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2 id="checklist-brute-force">Step-by-Step: How To Test For It</h2>
+        <ol class="workflow-steps">
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">List every place that checks a secret</span>
+              <p>Web login, mobile app login, API token endpoint, old API versions, OTP / 2FA step, password reset code, PIN screens, "verify your email" codes. Each one needs its own limit. Burp's Site map and the app's JavaScript usually show them all.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check for username enumeration first</span>
+              <p>Send one wrong password for your real test user and one for a made-up user. Compare the status code, the exact message, the response length and the time. In Burp, send both to Comparer. Also check the sign-up form ("email already taken") and forgot-password ("no account with that email").</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Send a small burst of wrong passwords to your own account</span>
+              <p>Send the agreed number of wrong guesses, for example 20, with Burp Intruder or a short curl loop. Then send the correct password. If you still get in with no wait, CAPTCHA or lock, the login has no working limit.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">If something blocks you, find out what it counts</span>
+              <p>Is the block per account, per IP, or per session? Try one request with a new <code>X-Forwarded-For</code> value. Try a fresh session cookie. Log in to a second test account of yours and see if the counter resets. Each "yes" is a weak limiter.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Try several guesses in one request</span>
+              <p>If the body is JSON, send the password as an array of a few guesses, with your real test password last. For GraphQL logins, send several aliased login mutations in one query (see the <a href="../api/graphql.html">GraphQL page</a>). One request that tests many passwords defeats a per-request limit.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Test one-time codes and reset codes</span>
+              <p>Ask for a code for your own account. Send a few wrong codes, then the right one. Does it still work? Does the code ever expire? Can you ask for unlimited new codes? A 6-digit code has 1,000,000 values. With no limit, that is a short job for a script.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check default and weak passwords</span>
+              <p>Admin panels, staging logins and device dashboards sometimes keep factory logins like <code>admin:admin</code>. Try a handful from the vendor's own docs. Also check the password policy at sign-up: does it accept <code>123456</code> or a password from a known breach list?</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section">
+        <h2>Example Payloads</h2>
+        <p>All of these target <strong>your own test account</strong> with a small, agreed number of attempts.</p>
+        <div class="code-block">
+          <div class="code-block-header"><span>curl — 20 wrong passwords, then the right one (prints status codes)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>for i in $(seq 1 20); do
+  curl -s -o /dev/null -w "%{http_code}\n" -X POST &lt;TARGET_URL&gt;/api/auth/login \
+    -H 'Content-Type: application/json' \
+    -d '{"username":"&lt;YOUR_TEST_USER&gt;","password":"wrong-'$i'"}'
+done
+# Now the real password. A 200 here, with no delay or CAPTCHA, means no working lockout.
+curl -s -w "\n%{http_code}\n" -X POST &lt;TARGET_URL&gt;/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"&lt;YOUR_TEST_USER&gt;","password":"&lt;YOUR_TEST_PASSWORD&gt;"}'</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>ffuf — small wordlist, slowed down, against your own account</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code># -rate 5 = at most 5 requests per second. -fc 401 hides the "wrong password" replies.
+ffuf -w &lt;SMALL_WORDLIST&gt;.txt -u &lt;TARGET_URL&gt;/api/auth/login -X POST \
+  -H 'Content-Type: application/json' \
+  -d '{"username":"&lt;YOUR_TEST_USER&gt;","password":"FUZZ"}' \
+  -fc 401 -rate 5</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Does the limiter trust a client-sent IP header?</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code># After you hit the block, resend ONE request with a different documentation-range IP.
+# If the block disappears, the limit can be reset by anyone who sets this header.
+curl -s -w "\n%{http_code}\n" -X POST &lt;TARGET_URL&gt;/api/auth/login \
+  -H 'Content-Type: application/json' \
+  -H 'X-Forwarded-For: 203.0.113.7' \
+  -d '{"username":"&lt;YOUR_TEST_USER&gt;","password":"&lt;YOUR_TEST_PASSWORD&gt;"}'</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Several guesses in one request (JSON array)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>POST /api/auth/login HTTP/1.1
+Host: &lt;TARGET_HOST&gt;
+Content-Type: application/json
+
+{"username":"&lt;YOUR_TEST_USER&gt;","password":["guess-1","guess-2","&lt;YOUR_TEST_PASSWORD&gt;"]}</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Timing check for username enumeration</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code># A long password makes slow password hashing easier to see.
+# Compare a real test user with a made-up one. Run each 5 times; look at the average.
+LONG=$(printf 'a%.0s' $(seq 1 200))
+for u in &lt;YOUR_TEST_USER&gt; no-such-user-93817; do
+  curl -s -o /dev/null -w "$u %{http_code} %{time_total}s\n" -X POST &lt;TARGET_URL&gt;/api/auth/login \
+    -H 'Content-Type: application/json' -d '{"username":"'$u'","password":"'$LONG'"}'
+done</code></pre>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Burp Suite Walkthrough: A Login With No Lockout</h2>
+        <p>Your own test account. Twenty wrong passwords were sent first with Intruder. Every one got the same quick <code>401</code>. Now the real password goes in.</p>
+        <div class="burp-walkthrough">
+          <div>
+            <div class="burp-panel-header is-request"><svg class="icon"><use href="#icon-request"></use></svg> Request #21 — the correct password, right after 20 failures</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>POST /api/auth/login HTTP/1.1
+Host: app.example.com
+Content-Type: application/json
+
+{"username":"tester-a@example.com","password":"Correct-Horse-42"}</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">same account, same IP</span><span class="bwhat">Nothing changed between the 20 failures and this request. No new IP, no new session. A working limit should block or slow this attempt.</span></li>
+              <li><span class="bkey">Intruder results table</span><span class="bwhat">All 20 earlier rows show <code>401</code>, the same length, and about the same short time. No row shows a <code>429 Too Many Requests</code>, a CAPTCHA, or a growing delay.</span></li>
+            </ul>
+          </div>
+          <div>
+            <div class="burp-panel-header is-response"><svg class="icon"><use href="#icon-response"></use></svg> Response — logged straight in</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw response</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"status":"ok","token":"eyJhbGciOi...redacted"}</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">200 with a token</span><span class="bwhat">The account was never locked or slowed. An attacker with a password list gets unlimited guesses at the same speed.</span></li>
+              <li><span class="bkey">what to report</span><span class="bwhat">The number of failures sent, the time they took, and proof the account still worked after. Do not keep going to "prove" a real crack. Twenty attempts already show there is no limit.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Different On Different Tech Stacks</h2>
+        <div class="stack-grid">
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Node.js / Express</div>
+            <p>Rate limiting is an add-on, often <code>express-rate-limit</code>. Its default memory store counts per server, so several servers behind a load balancer each keep their own count. If <code>trust proxy</code> is set too loosely, <code>req.ip</code> comes from the client's <code>X-Forwarded-For</code> header.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Django</div>
+            <p>Django has no login lockout built in. Teams add a package such as <code>django-axes</code>. Check that it also covers the API login (for example a DRF token view), not just the admin and HTML login forms.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Spring Security</div>
+            <p>Spring Security checks passwords but does not lock accounts by itself. Lockout is custom code, usually listening for failed-login events. Custom code means custom bugs, like counting per session instead of per account.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Hosted login (Auth0, Cognito, Supabase Auth, Firebase Auth)</div>
+            <p>These services have attack protection you can switch on and tune. Check it is on. Then look for custom login endpoints next to it, such as a legacy API or a "PIN login", that skip the hosted service.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Detection Tips</h2>
+        <table class="detect-table">
+          <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
+          <tbody>
+            <tr><td>Burst test</td><td>After N wrong guesses on your own account, does the right password still work at once? No <code>429</code>, no delay, no CAPTCHA means no working limit.</td></tr>
+            <tr><td>Limiter key</td><td>Does a new <code>X-Forwarded-For</code>, a new session, or a good login on another account reset the count?</td></tr>
+            <tr><td>Enumeration diff</td><td>Compare status, message, length and time for a real vs a made-up username, on login, sign-up and forgot-password.</td></tr>
+            <tr><td>Code endpoints</td><td>Count how many wrong OTP or reset codes are accepted before the code dies. Check whether codes expire.</td></tr>
+            <tr><td>Side doors</td><td>Same tests on the mobile API, old API versions and any second login route.</td></tr>
+            <tr><td>Automated</td><td>Burp Intruder (with a small list and a throttle) or Turbo Intruder. Use these only inside the agreed attempt limits.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="section">
+        <h2 id="confirm-brute-force">How To Confirm It Is Real</h2>
+        <ul>
+          <li><strong>Show the count, then the success.</strong> The finding is: "N wrong attempts in T seconds, then the correct password still logged in with no block." Include the Intruder table or the curl output.</li>
+          <li><strong>Rule out a delayed lock.</strong> Some apps lock a few seconds later, or send an alert email. Wait a minute and try once more. Check your test inbox for a "suspicious login" email.</li>
+          <li><strong>Rule out a CAPTCHA you did not see.</strong> APIs sometimes return a "captcha required" field that the web page would show. Read the full response body.</li>
+          <li><strong>For enumeration, repeat it.</strong> Timing differences must hold over several tries, not one lucky request. Message and status differences are clear on the first try.</li>
+          <li><strong>For OTP and reset codes, show the maths.</strong> "Code is 6 digits, valid for 30 minutes, no attempt limit" is enough. You do not need to guess a real code.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Defenses That Fail</h2>
+        <ul>
+          <li><strong>IP-only limits</strong> &mdash; attackers have many IPs. Spraying stays under any single IP's limit.</li>
+          <li><strong>Trusting <code>X-Forwarded-For</code></strong> &mdash; only your own proxy should set it. If the app reads whatever the client sends, the limit is decorative.</li>
+          <li><strong>CAPTCHA on the web form only</strong> &mdash; the mobile API or the JSON login behind the form has none.</li>
+          <li><strong>Counting in the browser</strong> &mdash; "3 tries left" kept in JavaScript or local storage. Replaying the request in Repeater skips it.</li>
+          <li><strong>Lock only after the code step</strong> &mdash; the password step is limited, but the OTP step accepts unlimited guesses.</li>
+          <li><strong>A clear "account locked" message</strong> &mdash; stops guessing, but tells attackers which usernames are real.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Remediation Guidance</h2>
+        <ul>
+          <li>Throttle failed logins <strong>per account</strong> and per source, with growing delays. NIST SP 800-63B allows no more than 100 consecutive failures on one account. Most apps choose a much lower number.</li>
+          <li>Prefer a temporary lock or growing delay over a permanent lock, so attackers cannot lock real users out on purpose. Let locked users still use password reset.</li>
+          <li>Offer and encourage MFA. OWASP calls it the strongest defense against password guessing.</li>
+          <li>Give the same message, status and timing for "no such user" and "wrong password". Run the password hash check even for unknown users.</li>
+          <li>Limit wrong OTP and reset codes per code, expire codes quickly, and limit how often new codes can be requested.</li>
+          <li>Check new passwords against a list of breached and common passwords at sign-up and on change.</li>
+          <li>Read the client IP only from your own proxy's header. Put the same limits on every login route, including mobile and old API versions.</li>
+          <li>Log failed logins and alert on spikes, including many accounts failing from one source.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>OWASP Mapping</h2>
+        <table class="detect-table">
+          <thead><tr><th>Standard</th><th>ID</th></tr></thead>
+          <tbody>
+            <tr><td>WSTG v4.2</td><td><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/04-Authentication_Testing/03-Testing_for_Weak_Lock_Out_Mechanism" target="_blank" rel="noopener">WSTG-ATHN-03 Testing for Weak Lock Out Mechanism</a> (called WSTG-ATHN-02 in the "latest" draft), <a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/03-Identity_Management_Testing/04-Testing_for_Account_Enumeration_and_Guessable_User_Account" target="_blank" rel="noopener">WSTG-IDNT-04 Account Enumeration</a>, <a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/04-Authentication_Testing/07-Testing_for_Weak_Password_Policy" target="_blank" rel="noopener">WSTG-ATHN-07 Weak Password Policy</a></td></tr>
+            <tr><td>API Top 10</td><td><a href="https://owasp.org/API-Security/editions/2023/en/0xa2-broken-authentication/" target="_blank" rel="noopener">API2:2023 Broken Authentication</a></td></tr>
+            <tr><td>Top 10</td><td><a href="https://top10.owasp.org/2025/A07_2025-Authentication_Failures/" target="_blank" rel="noopener">A07:2025 Authentication Failures</a></td></tr>
+            <tr><td>CWE</td><td>CWE-307 Improper Restriction of Excessive Authentication Attempts; CWE-204 Observable Response Discrepancy (enumeration)</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="section">
+        <h2>Reference Links</h2>
+        <ul class="ref-list">
+          <li><a href="https://cheatsheetseries.owasp.org/cheatsheets/Authentication_Cheat_Sheet.html" target="_blank" rel="noopener">OWASP — Authentication Cheat Sheet (login throttling, account lockout)</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://cheatsheetseries.owasp.org/cheatsheets/Credential_Stuffing_Prevention_Cheat_Sheet.html" target="_blank" rel="noopener">OWASP — Credential Stuffing Prevention Cheat Sheet</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://portswigger.net/web-security/authentication/password-based" target="_blank" rel="noopener">PortSwigger — Vulnerabilities in password-based login</a><span class="ref-source">PortSwigger</span></li>
+          <li><a href="https://pages.nist.gov/800-63-4/sp800-63b.html" target="_blank" rel="noopener">NIST SP 800-63B-4 — Authentication and Authenticator Management (rate limiting)</a><span class="ref-source">NIST</span></li>
+        </ul>
+      </section>
+      <section class="related-pages">
+        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="auth-bypass.html"><span>Authentication Bypass</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="session-flaws.html"><span>Session Management Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../logic/race-condition-exploits.html"><span>Race Condition Exploits</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../guide/logic-checklists.html"><span>Checklists: 11 Bugs Scanners Miss</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+      </section>
+
+      <div class="mark-understood" data-page-id="brute-force-login">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I've read this and understand how to test login brute-force protection.</label>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>
