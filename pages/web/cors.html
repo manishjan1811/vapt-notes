@@ -88,6 +88,7 @@
         </table>
         <h3 id="cors-before">Before you start</h3>
         <ul>
+          <li>Written permission for this target, with these tests in scope.</li>
           <li>User A, logged in, and a list of endpoints that return private data (profile, API keys, settings, internal lists).</li>
           <li>How the app logs users in: with cookies (CORS can leak data) or with an <code>Authorization</code> header set by JavaScript (CORS usually cannot, because the attacker's page cannot add your token).</li>
           <li>curl, Burp Repeater, and somewhere to host a test page on a different origin.</li>

@@ -97,6 +97,7 @@
         </table>
         <h3 id="jwt-before">Before you start</h3>
         <ul>
+          <li>Written permission for this target, with these tests in scope. JWT-07 sends injection and timing probes, and JWT-09 and JWT-10 make the server fetch URLs.</li>
           <li>User A and User B: two normal test accounts with the same role. An Admin account too, if the app has one.</li>
           <li>One test endpoint that clearly needs a login: <code>401</code> with no token and with a random string, <code>200</code> with User A's token. Every check uses it as the control.</li>
           <li>Burp Suite with JWT Editor, <code>jwt_tool</code>, <code>hashcat</code> with the <code>jwt.secrets.list</code> wordlist, <code>openssl</code>, and a Burp Collaborator URL or a server you control (for JWT-09 and JWT-10).</li>
@@ -116,7 +117,7 @@
             <span class="step-num"></span>
             <div class="step-body">
               <span class="step-title"><span class="check-id">JWT-02</span>Invalid signature accepted</span>
-              <p class="check-line"><span class="check-label is-do">Do</span>Change one claim, for example <code>sub</code> to User B's ID, and send it without re-signing. Then send User A's real token with one character of the signature changed.</p>
+              <p class="check-line"><span class="check-label is-do">Do</span>Change one claim, for example <code>sub</code> to User B's ID, and send it without re-signing. Then send User A's real token with one character in the <em>middle</em> of the signature changed. Do not use the last character: its low bits can be padding, so changing it may leave the signature bytes the same and give a false positive.</p>
               <p class="check-line"><span class="check-label is-yes">Confirmed when</span>either token is accepted and the reply follows the edited claim (you see User B's data). The server is not verifying signatures.</p>
               <p class="check-line"><span class="check-label is-no">Not a bug when</span>both get <code>401</code>. If your control shows the endpoint accepts <em>any</em> string, it is not checking tokens at all: report that bigger bug instead.</p>
             </div>
@@ -134,8 +135,8 @@
             <span class="step-num"></span>
             <div class="step-body">
               <span class="step-title"><span class="check-id">JWT-04</span>Expiry, logout and password change</span>
-              <p class="check-line"><span class="check-label is-do">Do</span>Replay User A's token after its <code>exp</code> time. Replay a token copied before logout, and one copied before a password change.</p>
-              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a token past <code>exp</code> still works, or old tokens keep working long after logout or a password change.</p>
+              <p class="check-line"><span class="check-label is-do">Do</span>Replay User A's token well after its <code>exp</code> time, at least 5 minutes past it: libraries allow some clock skew (60 seconds by default in Spring Security, 5 minutes in .NET). Replay a token copied before logout, and one copied before a password change.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a token more than 5 minutes past <code>exp</code> still works, or old tokens keep working long after logout or a password change.</p>
               <p class="check-line"><span class="check-label is-no">Not a bug when</span>a short-lived access token (minutes) works until its <code>exp</code> after logout, the refresh token is revoked, and the design is documented. Mention it as a note.</p>
             </div>
           </li>
@@ -325,7 +326,7 @@ Content-Type: application/json
           </div>
           <div class="stack-card">
             <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Java</div>
-            <p><code>jjwt</code> and Spring Security OAuth have also had algorithm-swap bugs in the same family. The mistake is always the same: trusting the <code>alg</code> the token claims, instead of what the server actually set up for that key.</p>
+            <p>Java 15 to 18 had CVE-2022-21449 ("psychic signatures"): the runtime's own ECDSA check accepted an all-zero signature, so ES256 tokens could be forged on unpatched runtimes. It was fixed in the April 2022 Java updates, and JWT Editor's Attack menu can test for it. With libraries such as <code>jjwt</code> or Nimbus JOSE+JWT, make sure the code fixes the expected algorithm for each key.</p>
           </div>
           <div class="stack-card">
             <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Python</div>
@@ -333,7 +334,7 @@ Content-Type: application/json
           </div>
           <div class="stack-card">
             <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Any stack — weak HMAC secret</div>
-            <p>If the server signs with HS256 and the secret is short or guessable, it can be cracked offline. You just need one valid token to test against. Try it with Burp Intruder and a wordlist, once you can tell a valid signature from a bad one.</p>
+            <p>If the server signs with HS256 and the secret is short or guessable, it can be cracked offline. You need just one valid token: run <code>hashcat -m 16500</code> against it (see JWT-05). Nothing is sent to the target.</p>
           </div>
         </div>
       </section>
@@ -375,7 +376,7 @@ Content-Type: application/json
           <li>Pick keys from a fixed key list on the server. Treat <code>kid</code> only as a lookup name in that list, never as a file path or a database query.</li>
           <li>Ignore <code>jwk</code>, <code>jku</code>, <code>x5u</code> and <code>x5c</code> unless you really need them. If you do, allow only exact, known URLs and keys, and check certificate chains against a trusted CA.</li>
           <li>Check <code>exp</code>, <code>nbf</code>, <code>iss</code> and <code>aud</code> on every request. Keep tokens short-lived. Support revoking them, with a denylist or short expiry plus refresh tokens.</li>
-          <li>Keep JWT libraries patched. Several past bugs (algorithm confusion, embedded keys, Java's "psychic signatures" CVE-2022-21449) were fixed in the library, not the app.</li>
+          <li>Keep JWT libraries patched: past algorithm-confusion and embedded-key bugs were fixed in the library, not the app. Keep the runtime patched too: CVE-2022-21449 ("psychic signatures") was in the JDK's own ECDSA code in Java 15 to 18, fixed in the April 2022 Java updates.</li>
         </ul>
       </section>
 

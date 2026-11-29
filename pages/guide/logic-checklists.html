@@ -48,10 +48,11 @@
           should not carry phone numbers.
         </p>
         <p>
-          This list follows the login and business-logic categories in Broken Crystals, a deliberately
-          vulnerable practice app. An honest benchmark against its documented bugs found these 11 types
-          need a person, not a tool. GoLive Check findings link to these pages for the same reason: the
-          scanner points you here, and you finish the test by hand.
+          This list covers the 11 login, access-control and business-logic bug types from the
+          vulnerability list of <a href="https://github.com/BrightSec/brokencrystals" target="_blank" rel="noopener">Broken Crystals</a>,
+          a deliberately vulnerable practice app, that depend on roles or business rules a scanner cannot
+          know. GoLive Check findings link to these pages for the same reason: the scanner points you
+          here, and you finish the test by hand.
         </p>
       </section>
 
@@ -132,7 +133,7 @@
           <li>Does a new <code>X-Forwarded-For</code>, a new session, or a good login reset the counter?</li>
           <li>Do OTP, reset codes, the mobile API and old API versions have their own limits?</li>
         </ul>
-        <p><strong>Confirm:</strong> show the count and the success after it. <strong>Fix:</strong> per-account throttling with growing delays, MFA, same reply for unknown users. <a href="../web/brute-force-login.html#checklist-brute-force">Full checklist &rarr;</a></p>
+        <p><strong>Confirm:</strong> show the count and the success after it, measured against the agreed or documented threshold. <strong>Fix:</strong> per-account throttling with growing delays, MFA, same reply for unknown users. <a href="../web/brute-force-login.html#checklist-brute-force">Full checklist &rarr;</a></p>
 
         <h3>9b. ID enumeration: accounts</h3>
         <p>Login, reset and sign-up pages answer differently for real and fake accounts, so attackers learn which emails to target.</p>

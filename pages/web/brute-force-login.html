@@ -90,7 +90,7 @@
           <thead><tr><th>Mapping</th><th>Value</th></tr></thead>
           <tbody>
             <tr><td>Checklist</td><td><code>BF</code> on page <code>brute-force-login</code>; checks <code>BF-01</code> to <code>BF-09</code></td></tr>
-            <tr><td>WSTG</td><td><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/04-Authentication_Testing/03-Testing_for_Weak_Lock_Out_Mechanism" target="_blank" rel="noopener">WSTG-v42-ATHN-03 Testing for Weak Lock Out Mechanism</a> (WSTG-ATHN-02 in latest)<br><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/04-Authentication_Testing/02-Testing_for_Default_Credentials" target="_blank" rel="noopener">WSTG-v42-ATHN-02 Testing for Default Credentials</a> (default credentials; WSTG-ATHN-01 in latest)<br><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/04-Authentication_Testing/07-Testing_for_Weak_Password_Policy" target="_blank" rel="noopener">WSTG-v42-ATHN-07 Testing for Weak Password Policy</a> (password policy; v4.2 only)<br><a href="https://wstg.owasp.org/latest/08-Authentication/10-Multi-Factor_Authentication" target="_blank" rel="noopener">WSTG-ATHN-10 Multi-Factor Authentication</a> (latest draft only, not in v4.2)<br><a href="https://wstg.owasp.org/latest/16-API_Testing/06-API_Rate_Limiting_and_Resource_Consumption" target="_blank" rel="noopener">WSTG-APIT-06 API Rate Limiting and Resource Consumption</a> (latest draft only, not in v4.2)</td></tr>
+            <tr><td>WSTG</td><td><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/04-Authentication_Testing/03-Testing_for_Weak_Lock_Out_Mechanism" target="_blank" rel="noopener">WSTG-v42-ATHN-03 Testing for Weak Lock Out Mechanism</a> (WSTG-ATHN-02 in latest)<br><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/04-Authentication_Testing/02-Testing_for_Default_Credentials" target="_blank" rel="noopener">WSTG-v42-ATHN-02 Testing for Default Credentials</a> (default credentials; WSTG-ATHN-01 in latest)<br><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/04-Authentication_Testing/07-Testing_for_Weak_Password_Policy" target="_blank" rel="noopener">WSTG-v42-ATHN-07 Testing for Weak Password Policy</a> (password policy)<br><a href="https://wstg.owasp.org/latest/08-Authentication/06-Weak_Authentication_Methods" target="_blank" rel="noopener">WSTG-ATHN-06 Weak Authentication Methods</a> (the successor of WSTG-v42-ATHN-07 in latest)<br><a href="https://wstg.owasp.org/latest/08-Authentication/10-Multi-Factor_Authentication" target="_blank" rel="noopener">WSTG-ATHN-10 Multi-Factor Authentication</a> (latest draft only, not in v4.2)<br><a href="https://wstg.owasp.org/latest/16-API_Testing/06-API_Rate_Limiting_and_Resource_Consumption" target="_blank" rel="noopener">WSTG-APIT-06 API Rate Limiting and Resource Consumption</a> (latest draft only, not in v4.2)</td></tr>
             <tr><td>API Top 10</td><td><a href="https://api-security.owasp.org/editions/2023/en/0xa2-broken-authentication/" target="_blank" rel="noopener">API2:2023 Broken Authentication</a><br><a href="https://api-security.owasp.org/editions/2023/en/0xa4-unrestricted-resource-consumption/" target="_blank" rel="noopener">API4:2023 Unrestricted Resource Consumption</a> (missing rate limits in general)</td></tr>
             <tr><td>Top 10</td><td><a href="https://top10.owasp.org/2025/A07_2025-Authentication_Failures/" target="_blank" rel="noopener">A07:2025 Authentication Failures</a></td></tr>
             <tr><td>CWE</td><td>CWE-307 Improper Restriction of Excessive Authentication Attempts; CWE-521 Weak Password Requirements; CWE-1392 Use of Default Credentials</td></tr>
@@ -99,6 +99,7 @@
         </table>
         <h3 id="bf-before">Before you start</h3>
         <ul>
+          <li>Written permission for this target, with these tests in scope.</li>
           <li>User A and User B: two accounts you own, same role. An Admin account if the app has one. Never guess passwords for accounts that are not yours.</li>
           <li>The agreed limits, written down: how many attempts, which accounts, which time window.</li>
           <li>A list of every place that checks a secret: web login, mobile API login, token endpoint, old API versions, OTP / 2FA step, password-reset code, PIN screens.</li>
@@ -129,7 +130,7 @@
             <div class="step-body">
               <span class="step-title"><span class="check-id">BF-03</span>No lockout or throttling</span>
               <p class="check-line"><span class="check-label is-do">Do</span>Send the agreed number of wrong passwords to User A, for example 20, then the correct one.</p>
-              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the correct password works straight away: no delay, no CAPTCHA, no <code>429</code>, no lock and no alert email.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>there is no lock or delay within the agreed number of attempts: the correct password still works, with no CAPTCHA, no <code>429</code> and no alert email. That shows the threshold is above that number. Report it against the agreed or documented threshold, or ask the client what the threshold is.</p>
               <p class="check-line"><span class="check-label is-no">Not a bug when</span>you are blocked, slowed down or challenged. Wait a minute and try once more, because some locks start a little late.</p>
             </div>
           </li>
@@ -137,9 +138,9 @@
             <span class="step-num"></span>
             <div class="step-body">
               <span class="step-title"><span class="check-id">BF-04</span>Limiter trusts a client-sent IP header</span>
-              <p class="check-line"><span class="check-label is-do">Do</span>Once you are blocked, send one request with a new <code>X-Forwarded-For</code> value from a documentation range, such as <code>203.0.113.7</code>.</p>
-              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the block disappears.</p>
-              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the block stays. The limit is tied to the account, or the header is ignored.</p>
+              <p class="check-line"><span class="check-label is-do">Do</span>Once you are blocked, send one request with a new <code>X-Forwarded-For</code> value from a documentation range, such as <code>203.0.113.7</code>. Straight after, send the identical request without the header. Also try <code>X-Real-IP</code>, <code>True-Client-IP</code> and <code>Forwarded: for=203.0.113.7</code>.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the request with the header gets through while the identical request without it is still blocked. It is a real bypass when the limit is per IP and the app trusts a client-sent header. If a per-account limit still holds, the impact is lower.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the block stays with every header, or the request without the header gets through too (the lock simply expired).</p>
             </div>
           </li>
           <li class="workflow-step" id="bf-05">
@@ -198,13 +199,14 @@
         <h3 id="bf-fix">For developers</h3>
         <p><strong>Principle:</strong> Count failures per account (and per source), make each extra try slower, and apply the same rule on every login route.</p>
         <div class="code-block">
-          <div class="code-block-header"><span>Node.js + Redis — per-account failure counter</span><button type="button" class="copy-btn">Copy</button></div>
-          <pre><code>// INCR is atomic, so parallel requests cannot skip the count.
+          <div class="code-block-header"><span>Node.js + Redis (ioredis) — per-account failure counter</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>// SET ... NX EX starts the 15-minute window in one atomic step;
+// INCR then counts inside it, so parallel requests cannot skip the count.
 async function login(req, res) {
   const user = String(req.body.username || "").toLowerCase();
   const key = `login-fail:${user}`;
+  await redis.set(key, 0, "EX", 15 * 60, "NX");
   const fails = await redis.incr(key);
-  if (fails === 1) await redis.expire(key, 15 * 60);       // 15-minute window
   if (fails &gt; 10) {
     return res.status(429).json({ error: "Too many attempts. Try again later." });
   }
@@ -234,6 +236,7 @@ async function login(req, res) {
         </table>
         <h3 id="ae-before">Before you start</h3>
         <ul>
+          <li>Written permission for this target, with these tests in scope.</li>
           <li>User A, a real account you own, and a made-up address that surely has no account, such as <code>no-such-user-93817@example.com</code>.</li>
           <li>Burp Repeater and Comparer, and curl for timing.</li>
         </ul>
@@ -270,8 +273,8 @@ async function login(req, res) {
             <span class="step-num"></span>
             <div class="step-body">
               <span class="step-title"><span class="check-id">AE-04</span>Timing differences</span>
-              <p class="check-line"><span class="check-label is-do">Do</span>Send the same long wrong password for User A and for the made-up user, 5 times each (see the timing example under Example Payloads). Compare the averages.</p>
-              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>one is clearly and consistently slower, run after run.</p>
+              <p class="check-line"><span class="check-label is-do">Do</span>Send the same normal-length wrong password for User A and for the made-up user, 5 times each (see the timing example under Example Payloads). Compare the averages.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>one is clearly and consistently slower, run after run. The signal is whether a password hash runs at all. Password length barely matters: bcrypt reads only the first 72 bytes, and Argon2 or scrypt cost is set by their parameters.</p>
               <p class="check-line"><span class="check-label is-no">Not a bug when</span>the times overlap. One slow request is noise, not evidence.</p>
             </div>
           </li>
@@ -307,10 +310,15 @@ async function login(req, res) {
           <pre><code>DUMMY_HASH = bcrypt.hashpw(b"not-a-real-password", bcrypt.gensalt())
 
 def login(email, password):
+    pw = password.encode()
+    # bcrypt reads at most 72 bytes, and newer Python bcrypt raises ValueError
+    # above that. Enforce a maximum length at sign-up and refuse longer input here.
+    if len(pw) &gt; 72:
+        return {"error": "Wrong email or password."}, 401
     user = db.find_user_by_email(email)
     # Always run one hash check, so "no such user" is not faster.
     stored = user.password_hash if user else DUMMY_HASH
-    ok = bcrypt.checkpw(password.encode(), stored) and user is not None
+    ok = bcrypt.checkpw(pw, stored) and user is not None
     if not ok:
         return {"error": "Wrong email or password."}, 401
     return start_session(user)</code></pre>
@@ -361,12 +369,14 @@ Content-Type: application/json
         </div>
         <div class="code-block">
           <div class="code-block-header"><span>Timing check for username enumeration</span><button type="button" class="copy-btn">Copy</button></div>
-          <pre><code># A long password makes slow password hashing easier to see.
-# Compare a real test user with a made-up one. Run each 5 times; look at the average.
-LONG=$(printf 'a%.0s' $(seq 1 200))
-for u in &lt;YOUR_TEST_USER&gt; no-such-user-93817; do
-  curl -s -o /dev/null -w "$u %{http_code} %{time_total}s\n" -X POST &lt;TARGET_URL&gt;/api/auth/login \
-    -H 'Content-Type: application/json' -d '{"username":"'$u'","password":"'$LONG'"}'
+          <pre><code># Same normal-length wrong password for a real test user and a made-up one,
+# 5 rounds; compare the averages. The signal is whether a password hash runs at all.
+# Length barely matters: bcrypt reads only the first 72 bytes.
+for i in 1 2 3 4 5; do
+  for u in &lt;YOUR_TEST_USER&gt; no-such-user-93817; do
+    curl -s -o /dev/null -w "$u %{http_code} %{time_total}s\n" -X POST &lt;TARGET_URL&gt;/api/auth/login \
+      -H 'Content-Type: application/json' -d '{"username":"'$u'","password":"Wrong-Password-1"}'
+  done
 done</code></pre>
         </div>
       </section>
@@ -400,8 +410,8 @@ Content-Type: application/json
 {"status":"ok","token":"eyJhbGciOi...redacted"}</code></pre>
             </div>
             <ul class="burp-annotations">
-              <li><span class="bkey">200 with a token</span><span class="bwhat">The account was never locked or slowed. An attacker with a password list gets unlimited guesses at the same speed.</span></li>
-              <li><span class="bkey">what to report</span><span class="bwhat">The number of failures sent, the time they took, and proof the account still worked after. Do not keep going to "prove" a real crack. Twenty attempts already show there is no limit.</span></li>
+              <li><span class="bkey">200 with a token</span><span class="bwhat">No lock or delay within 20 attempts. That shows the threshold is above 20, not that there is none. Whether it is a finding depends on the agreed or documented threshold: NIST SP 800-63B allows up to 100 consecutive failures, and many apps set far fewer.</span></li>
+              <li><span class="bkey">what to report</span><span class="bwhat">The number of failures sent, the time they took, and proof the account still worked after. Report it against the agreed or documented threshold, or ask the client what the threshold is. Do not keep going to "prove" a real crack.</span></li>
             </ul>
           </div>
         </div>
@@ -434,7 +444,7 @@ Content-Type: application/json
         <table class="detect-table">
           <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
           <tbody>
-            <tr><td>Burst test</td><td>After N wrong guesses on your own account, does the right password still work at once? No <code>429</code>, no delay, no CAPTCHA means no working limit.</td></tr>
+            <tr><td>Burst test</td><td>After N wrong guesses on your own account, does the right password still work at once? No <code>429</code>, delay or CAPTCHA within the agreed number means the threshold is above that number; compare it with the agreed or documented threshold.</td></tr>
             <tr><td>Limiter key</td><td>Does a new <code>X-Forwarded-For</code>, a new session, or a good login on another account reset the count?</td></tr>
             <tr><td>Enumeration diff</td><td>Compare status, message, length and time for a real vs a made-up username, on login, sign-up and forgot-password.</td></tr>
             <tr><td>Code endpoints</td><td>Count how many wrong OTP or reset codes are accepted before the code dies. Check whether codes expire.</td></tr>

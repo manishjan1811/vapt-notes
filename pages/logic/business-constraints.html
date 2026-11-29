@@ -99,6 +99,7 @@
         </table>
         <h3 id="biz-before">Before you start</h3>
         <ul>
+          <li>Written permission for this target, with these tests in scope.</li>
           <li>User A and User B (same role, both yours), and an Admin account to check results.</li>
           <li>A list of business rules, each with the request that enforces it. Take them from the pricing page, FAQ, terms, error messages and screen limits.</li>
           <li>Permission to create and cancel test orders, and a way to clean them up.</li>
@@ -128,7 +129,7 @@
             <div class="step-body">
               <span class="step-title"><span class="check-id">BIZ-03</span>One-time actions, one request at a time</span>
               <p class="check-line"><span class="check-label is-do">Do</span>Use a one-time action normally (claim a reward, redeem a code). Then replay the same request from Repeater.</p>
-              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the second request succeeds too.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the second reward or effect is actually granted (check the account). A <code>200</code> alone is not enough: idempotent APIs answer <code>200</code> without doing anything twice.</p>
               <p class="check-line"><span class="check-label is-no">Not a bug when</span>it says "already used". If it only breaks with parallel requests, test it as a race condition.</p>
             </div>
           </li>
@@ -207,6 +208,7 @@ limit = max(1, min(int(request.args.get("limit", 20)), 50))</code></pre>
         </table>
         <h3 id="date-before">Before you start</h3>
         <ul>
+          <li>Written permission for this target, with these tests in scope.</li>
           <li>User A (and User B for shared things such as bookings), and an Admin account to see the stored records.</li>
           <li>The time rules: trial length, booking window, history limit per plan, refund window, coupon expiry.</li>
           <li>Burp Repeater and Intruder (the date payload list is under Example Payloads), curl and jq.</li>
@@ -299,12 +301,16 @@ limit = max(1, min(int(request.args.get("limit", 20)), 50))</code></pre>
           <pre><code>from datetime import date, datetime, timedelta, timezone
 
 MAX_RANGE = timedelta(days=31)
+HISTORY_LIMIT = timedelta(days=90)        # how far back this user's plan may look
 
 def parse_range(params):
+    today = datetime.now(timezone.utc).date()
     start = date.fromisoformat(params["date_from"])   # rejects 2026-02-30
     end = date.fromisoformat(params["date_to"])
     if end &lt; start or end - start &gt; MAX_RANGE:
         raise ValueError("The range must be 31 days or less.")
+    if start &lt; today - HISTORY_LIMIT:                  # 1970-01-01..1970-01-31 stops here
+        raise ValueError("That period is outside what your plan allows.")
     return start, end
 
 # Trials start and end on the server's clock, never on a date the client sent.

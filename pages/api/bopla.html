@@ -93,6 +93,7 @@
         </table>
         <h3 id="bopla-before">Before you start</h3>
         <ul>
+          <li>Written permission for this target, with these tests in scope.</li>
           <li>User A and User B (same role) and an Admin account. Each should own at least one object of every type: profile, order, booking, document.</li>
           <li>Your role matrix: which role may <em>read</em> and which may <em>change</em> each field.</li>
           <li>Burp with Logger on, <code>jq</code>, and optionally Burp's Param Miner extension or Arjun to guess hidden parameter names.</li>
@@ -119,7 +120,7 @@
               <span class="step-title"><span class="check-id">EDE-01</span>Raw reply vs the screen</span>
               <p class="check-line"><span class="check-label is-do">Do</span>Click through every screen as User A with Burp on. For each JSON reply, compare its fields with what the screen shows.</p>
               <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the reply carries private fields the screen never uses: other people's details, secrets or internal flags.</p>
-              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the extra fields are harmless (IDs, timestamps, public profile data), or they are User A's own data.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the extra fields are harmless (IDs, timestamps, public profile data), or they are User A's own non-secret profile data. User A's own password hash, MFA seed, reset token or internal risk flags still count as exposure.</p>
             </div>
           </li>
           <li class="workflow-step" id="ede-02">
@@ -128,7 +129,7 @@
               <span class="step-title"><span class="check-id">EDE-02</span>Search history for sensitive field names</span>
               <p class="check-line"><span class="check-label is-do">Do</span>In Burp's HTTP history or Logger, search responses for <code>password</code>, <code>hash</code>, <code>token</code>, <code>secret</code>, <code>card</code>, <code>phone</code>, <code>email</code>, <code>dob</code>, <code>address</code>, <code>isAdmin</code>, <code>internal</code>, <code>cost</code>.</p>
               <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a match holds real sensitive data that this user should not see.</p>
-              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the values are masked (<code>****1111</code>), empty, or User A's own.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the values are masked (<code>****1111</code>), empty, or User A's own non-secret profile data.</p>
             </div>
           </li>
           <li class="workflow-step" id="ede-03">

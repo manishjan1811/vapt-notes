@@ -73,17 +73,17 @@
       <section class="section">
         <h2 id="how-it-works">How It Works</h2>
         <ul>
-          <li><strong>Classic GET-based CSRF</strong> &mdash; an action that changes something is wired to a simple <code>GET</code> link, like <code>/delete-account?confirm=1</code>. The attacker only needs an <code>&lt;img&gt;</code> or <code>&lt;a&gt;</code> tag pointing at that link. The browser sends it with cookies attached as soon as the page loads.</li>
+          <li><strong>Classic GET-based CSRF</strong> &mdash; an action that changes something is wired to a simple <code>GET</code> link, like <code>/delete-account?confirm=1</code>. A link the victim clicks is a top-level navigation, so it carries their cookies unless they are <code>SameSite=Strict</code>. A hidden <code>&lt;img&gt;</code> that loads the link carries them only if they are <code>SameSite=None</code>, and in practice only in Chromium browsers: Firefox (Total Cookie Protection) and Safari (Intelligent Tracking Prevention) do not send first-party cookies on cross-site subresource requests.</li>
           <li><strong>Auto-submitting POST form</strong> &mdash; when the action needs a <code>POST</code> request, the attacker hosts a form on their own page. It submits itself the moment you open it.</li>
           <li><strong>Missing or weak CSRF tokens</strong> &mdash; the app never ties each request to a secret token tied to your session. Without that token, an attacker's page can copy the request exactly.</li>
-          <li><strong>SameSite cookie setting</strong> &mdash; Chrome and other Chromium browsers treat a cookie with no <code>SameSite</code> setting as <code>SameSite=Lax</code>. Firefox and Safari do not. Lax blocks cookies on most cross-site <code>POST</code>s. But it still allows them on a plain link click. Chrome also allows cross-site <code>POST</code>s for the first 2 minutes after such a cookie is set. So GET-based attacks, non-Chromium browsers, and cookies set to <code>SameSite=None</code> stay exploitable.</li>
+          <li><strong>SameSite cookie setting</strong> &mdash; Chromium browsers treat a cookie with no <code>SameSite</code> setting as <code>Lax</code>: it goes with cross-site top-level <code>GET</code> navigations, but not with cross-site <code>POST</code>s, except in the first 2 minutes after the cookie is set. Firefox and Safari do not apply that default, so an unmarked cookie still goes with a cross-site form <code>POST</code> there; they do keep it off cross-site <code>&lt;img&gt;</code> and <code>fetch</code> requests. <code>SameSite</code> also works per <em>site</em> (registrable domain), so an XSS or takeover on any sibling subdomain counts as same-site. Treat it as a layer, not a fix.</li>
           <li><strong>Double-submit cookie pattern</strong> &mdash; the token lives in a cookie and is also sent as a parameter or header. The server checks they match. A weak version trusts any value that matches itself, without tying it to your actual session. That version can be bypassed.</li>
         </ul>
       </section>
 
       <section class="section">
         <h2 id="checklist-csrf">Step-by-Step: CSRF Checklist</h2>
-        <p>Eight checks, cheapest first. CSRF-01 and CSRF-02 tell you whether CSRF is possible at all. CSRF-03 to CSRF-07 find the gap. CSRF-08 proves it.</p>
+        <p>Eight checks, cheapest first. CSRF-01 tells you whether an action is proven by a cookie alone. CSRF-02 tells you which browsers and request types will carry that cookie. CSRF-03 to CSRF-07 find the gap. CSRF-08 proves it.</p>
         <table class="detect-table">
           <thead><tr><th>Mapping</th><th>Value</th></tr></thead>
           <tbody>
@@ -97,6 +97,7 @@
         </table>
         <h3 id="csrf-before">Before you start</h3>
         <ul>
+          <li>Written permission for this target, with these tests in scope.</li>
           <li>User A (attacker) and User B (victim): same role, in two different browsers or browser profiles.</li>
           <li>A list of state-changing actions: change email or password, add a user, transfer, delete, change settings.</li>
           <li>Burp Suite (the CSRF PoC generator is in Burp Pro) and somewhere to host a test page on a different origin, such as a local web server.</li>
@@ -116,9 +117,9 @@
             <span class="step-num"></span>
             <div class="step-body">
               <span class="step-title"><span class="check-id">CSRF-02</span>The session cookie's <code>SameSite</code> value</span>
-              <p class="check-line"><span class="check-label is-do">Do</span>Read the <code>Set-Cookie</code> header that creates the session.</p>
-              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>it says <code>SameSite=None</code>, or has no <code>SameSite</code> at all (Firefox and Safari then send it cross-site; Chromium treats it as <code>Lax</code>). This raises the risk; it is not a finding on its own.</p>
-              <p class="check-line"><span class="check-label is-no">Not a bug when</span>it is <code>Strict</code>, or <code>Lax</code> and no state-changing <code>GET</code> exists (see CSRF-05).</p>
+              <p class="check-line"><span class="check-label is-do">Do</span>Read the <code>Set-Cookie</code> header that creates the session. Note any sibling subdomains: <code>SameSite</code> works per site (registrable domain), so every subdomain counts as the same site.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>you know which requests can carry the cookie. <code>SameSite=None</code>: every cross-site request, in browsers that allow third-party cookies (in practice Chromium). No <code>SameSite</code>: Chromium treats it as <code>Lax</code>; Firefox and Safari send it on top-level navigations, including a cross-site form <code>POST</code>, but not on cross-site <code>&lt;img&gt;</code> or <code>fetch</code> requests. Note the case; it is not a finding on its own.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>never decided by this check alone. <code>Strict</code> or <code>Lax</code> lowers the risk but is not a reason to stop: continue with CSRF-03 to CSRF-07. An XSS or takeover on a sibling subdomain is same-site, <code>Strict</code> can be beaten through an on-site redirect, and <code>Lax</code> through a <code>GET</code> with a <code>_method</code> override.</p>
             </div>
           </li>
           <li class="workflow-step" id="csrf-03">
@@ -143,8 +144,8 @@
             <span class="step-num"></span>
             <div class="step-body">
               <span class="step-title"><span class="check-id">CSRF-05</span>Method switch</span>
-              <p class="check-line"><span class="check-label is-do">Do</span>Resend the action as <code>GET</code> with the parameters in the URL. Also try <code>_method=</code> or the <code>X-HTTP-Method-Override</code> header.</p>
-              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the action runs over <code>GET</code> or through the override, and the token is not checked.</p>
+              <p class="check-line"><span class="check-label is-do">Do</span>Resend the action as <code>GET</code> with the parameters in the URL. Also try a <code>_method</code> parameter in the URL or the body, such as a form <code>POST</code> carrying <code>_method=DELETE</code>.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the action runs over <code>GET</code> or through <code>_method</code>, and the token is not checked. A cross-site form cannot set an <code>X-HTTP-Method-Override</code> header, and <code>fetch</code> with one triggers a CORS preflight, so a header override only counts together with a permissive CORS policy (see the <a href="cors.html">CORS page</a>).</p>
               <p class="check-line"><span class="check-label is-no">Not a bug when</span>it returns <code>405</code> or still demands the token.</p>
             </div>
           </li>
@@ -162,8 +163,8 @@
             <div class="step-body">
               <span class="step-title"><span class="check-id">CSRF-07</span>Referer and Origin checks</span>
               <p class="check-line"><span class="check-label is-do">Do</span>Remove the <code>Referer</code> and <code>Origin</code> headers. Then try a look-alike origin such as <code>https://example.com.attacker.test</code>.</p>
-              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the request is accepted without the headers, or with the look-alike.</p>
-              <p class="check-line"><span class="check-label is-no">Not a bug when</span>a missing or foreign origin is rejected.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the request is accepted without the headers, or with the look-alike, <em>and</em> the Referer/Origin check is the only CSRF defence: the token is absent or not checked (CSRF-03, CSRF-04).</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>a missing or foreign origin is rejected, or a valid token is still required.</p>
             </div>
           </li>
           <li class="workflow-step" id="csrf-08">
@@ -223,8 +224,13 @@ app.use((req, res, next) =&gt; {
         </div>
 
         <div class="code-block">
-          <div class="code-block-header"><span>Classic GET-based CSRF (single link/image tag)</span><button type="button" class="copy-btn">Copy</button></div>
-          <pre><code>&lt;img src="&lt;TARGET_URL&gt;/account/email?new=attacker@evil.example" width="0" height="0" style="display:none"&gt;</code></pre>
+          <div class="code-block-header"><span>Classic GET-based CSRF (a link, or an image for SameSite=None cookies)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>&lt;!-- A link the victim clicks: a top-level navigation, so Lax and unmarked cookies are sent. --&gt;
+&lt;a href="&lt;TARGET_URL&gt;/account/email?new=attacker@evil.example"&gt;See the photos&lt;/a&gt;
+
+&lt;!-- A hidden image fires on page load, but only carries SameSite=None cookies,
+     and in practice only in Chromium browsers. --&gt;
+&lt;img src="&lt;TARGET_URL&gt;/account/email?new=attacker@evil.example" width="0" height="0" style="display:none"&gt;</code></pre>
         </div>
 
         <div class="code-block">
@@ -241,8 +247,9 @@ app.use((req, res, next) =&gt; {
 
         <div class="code-block">
           <div class="code-block-header"><span>Method override CSRF (bypassing a POST-only CSRF check)</span><button type="button" class="copy-btn">Copy</button></div>
-          <pre><code>&lt;!-- If the server honors X-HTTP-Method-Override / _method on a plain GET
-     or form POST, a verb-restricted CSRF defense can be sidestepped. --&gt;
+          <pre><code>&lt;!-- If the server honors a _method parameter on a plain form POST, a
+     verb-restricted CSRF defense can be sidestepped. (A cross-site form cannot
+     set an X-HTTP-Method-Override header.) --&gt;
 &lt;form action="&lt;TARGET_URL&gt;/api/users/&lt;VICTIM_ID&gt;?_method=DELETE" method="POST"&gt;
 &lt;/form&gt;
 &lt;script&gt;document.forms[0].submit()&lt;/script&gt;</code></pre>
@@ -321,7 +328,7 @@ Set-Cookie: session_id=victimsessiontoken; Secure; SameSite=None</code></pre>
             <tr><td>Token presence</td><td>Check every data-changing form or request for a per-session token (a hidden field or custom header). No token is a strong warning sign.</td></tr>
             <tr><td>Token validation</td><td>Resend the request with the token removed, blanked, or swapped for another session's token. Does the server still accept it?</td></tr>
             <tr><td>Cookie attributes</td><td>Check <code>Set-Cookie</code> for <code>SameSite</code>. A missing value, or <code>SameSite=None</code> with no token, is high risk.</td></tr>
-            <tr><td>Verb check</td><td>Can a sensitive action run over <code>GET</code> as well as <code>POST</code>? A GET-based change is easy to trigger with a single <code>&lt;img&gt;</code> tag.</td></tr>
+            <tr><td>Verb check</td><td>Can a sensitive action run over <code>GET</code> as well as <code>POST</code>? A GET-based change can be triggered by a single link the victim clicks, or by an <code>&lt;img&gt;</code> tag for <code>SameSite=None</code> cookies.</td></tr>
             <tr><td>Automated</td><td>Burp Suite's CSRF PoC generator, or OWASP ZAP's CSRF token scanner.</td></tr>
           </tbody>
         </table>
@@ -333,7 +340,7 @@ Set-Cookie: session_id=victimsessiontoken; Secure; SameSite=None</code></pre>
           <li><strong>Missing or weak Referer/Origin check</strong> &mdash; some apps check the <code>Referer</code> header instead of a token. Stripping that header, for example with a meta referrer policy, an HTTPS-to-HTTP downgrade, or a sandboxed iframe, can bypass the check if the server allows a missing header.</li>
           <li><strong>JSON CSRF tricks</strong> &mdash; using <code>enctype="text/plain"</code> or <code>multipart/form-data</code> to sneak a JSON-shaped body past endpoints that do not check <code>Content-Type</code> strictly.</li>
           <li><strong>Flash-based CSRF (legacy)</strong> &mdash; older apps allowing a cross-domain Flash policy could let an attacker set custom headers and skip simple token checks. Mostly historical now that Flash is gone, but still seen on old internal apps.</li>
-          <li><strong>Method override headers</strong> &mdash; headers like <code>X-HTTP-Method-Override</code>, <code>X-Method-Override</code>, or a <code>_method</code> parameter can let an attacker reach an action that is only "protected" on one HTTP verb.</li>
+          <li><strong>Method override parameters</strong> &mdash; a <code>_method</code> parameter in the URL or body can reach an action that is only "protected" on one HTTP verb. Headers like <code>X-HTTP-Method-Override</code> cannot be set by a cross-site form, and <code>fetch</code> with one triggers a CORS preflight, so they matter only together with a permissive CORS policy.</li>
           <li><strong>Double-submit cookie weaknesses</strong> &mdash; the server may only check that the cookie matches the submitted value. It never ties that pair to your session. An attacker who can set any cookie on you, say through a related subdomain, can forge a matching pair.</li>
         </ul>
       </section>
