@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>AWS S3 &amp; IAM Misconfigurations — VAPT_Notes</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content">
+      <h1>AWS S3 &amp; IAM Misconfigurations <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">Cloud / Misconfig</span>
+        Last updated: 2026-11-29
+        <span class="meta-badges"><span class="badge sev-critical"><svg class="icon"><use href="#icon-danger"></use></svg><span class="badge-label">Severity:</span> Critical</span><span class="badge diff-intermediate"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Intermediate</span></span>
+      </p>
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">Cloud storage and permission settings are sometimes left open by mistake, so strangers can read private files.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Think of it like...</span><p>A filing cabinet left unlocked on the street, with a sign that says 'private'.</p></div>
+          <div class="simple-card example"><span class="simple-label">Real-life example</span><p>A company's backup folder is set to public. Anyone who guesses its name can download customer data.</p></div>
+          <div class="simple-card impact"><span class="simple-label">What can go wrong</span><p>Leaked files, stolen keys, or a full takeover of the cloud account.</p></div>
+        </div>
+      </aside>
+
+      <section class="section">
+        <h2>How the Attack Happens</h2>
+        <ol class="flow">
+          <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Guesses or finds the name of a storage folder.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">2. Attacker</span><span class="flow-what">Asks the cloud for the contents of that folder.</span></li>
+          <li class="flow-step who-app"><span class="flow-who">3. Cloud</span><span class="flow-what">The folder is open to everyone, so it answers.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">4. Result</span><span class="flow-what">The attacker downloads private files.</span></li>
+        </ol>
+      </section>
+
+      <div class="quick-ref">
+        <div class="quick-ref-title"><svg class="icon"><use href="#icon-key"></use></svg> Remember These 4 Things</div>
+        <ul><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Open storage buckets and IAM roles with too many rights are among the most common cloud mistakes.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Turn on 'Block Public Access' for the whole account. It stops most accidental leaks.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Treat a policy with <code>"Resource": "*"</code> or <code>"Action": "*"</code> as a red flag from the start.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>If SSRF reaches the metadata service, the attacker gets every right that the server's role has.</span></li></ul>
+      </div>
+
+
+      <section class="section">
+        <h2>Explanation</h2>
+        <p>
+          S3 and IAM mistakes cause many real cloud data leaks. S3 is Amazon's file storage, and
+          one storage folder is called a <em>bucket</em>. IAM is the system that decides who can
+          do what in an AWS account.
+        </p>
+        <p>The usual mistakes are:</p>
+        <ul>
+          <li>Buckets that anyone can read or write</li>
+          <li>Bucket policies that allow too much</li>
+          <li>IAM roles with wildcard (<code>*</code>) actions or resources</li>
+          <li>Leaked long-lived access keys that give far more access than the job needs</li>
+        </ul>
+      </section>
+        <div class="callout danger">
+          <svg class="icon"><use href="#icon-danger"></use></svg>
+          <div class="callout-body"><span class="callout-title">A bucket policy isn't the whole picture</span><p>A bucket can become public in three places. They are the bucket policy, the bucket ACL (an older permission list) and the account-level 'Block Public Access' setting. They affect each other. Check all three. One strict-looking policy does not prove the bucket is private.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>How It Works</h2>
+        <ul>
+          <li><strong>Public bucket ACL/policy</strong> — a bucket policy or ACL gives <code>s3:GetObject</code> or <code>s3:ListBucket</code> to <code>Principal: "*"</code>. That means everyone can see the contents.</li>
+          <li><strong>SSRF-to-IMDS credential theft</strong> — SSRF is a bug that lets you make a server send requests for you. Here the bug reaches <code>169.254.169.254</code>, the instance metadata service (IMDS). It hands out the temporary keys of the server's IAM role.</li>
+          <li><strong>Overly broad IAM policies</strong> — a role with <code>"Action":"*"</code> or <code>"Resource":"*"</code> can do almost anything. If an attacker takes over a weak app, they can spread across the whole account.</li>
+          <li><strong>Leaked static credentials</strong> — access keys saved in public code repos, website JavaScript files or CI logs (build logs).</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Step-by-Step: How To Test For It</h2>
+        <ol class="workflow-steps">
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Find possible S3 bucket names</span>
+              <p>Collect names from JS files, email attachments, subdomain names and GitHub. A subdomain like <code>assets.company.com</code> hints at a bucket named something like <code>company-assets</code>. Companies tend to reuse the same naming style.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check public access with a plain request</span>
+              <p>Open <code>https://&lt;bucket&gt;.s3.amazonaws.com/</code> in a browser. Or run <code>aws s3 ls s3://&lt;bucket&gt; --no-sign-request</code> in a terminal. You send no credentials either way. So you see exactly what a stranger on the internet can see.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">If you can list it, look for sensitive files</span>
+              <p>Open buckets often hold backups, <code>.env</code> files, database dumps and internal documents. These files turn a "misconfigured bucket" into a real data leak you can report.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">If you find an access key, check only what it can do</span>
+              <p>Run <code>aws sts get-caller-identity</code> and <code>aws iam get-user</code> to confirm the finding. Stop there. Never use a found key for anything more. Only test targets you have permission to test. Going further is unauthorized access.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">For IAM, look for broad policies and risky trust links</span>
+              <p>A policy with <code>"Action":"*","Resource":"*"</code> is a red flag on its own. Also check trust links that let a weak role use <code>sts:AssumeRole</code> to become a much stronger role. That chain is often the real way up, not the first role you land in.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section">
+        <h2>Example Payloads</h2>
+        <div class="code-block">
+          <div class="code-block-header"><span>Unauthenticated bucket listing</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>aws s3 ls s3://&lt;BUCKET_NAME&gt; --no-sign-request</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Download all objects from an open bucket</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>aws s3 sync s3://&lt;BUCKET_NAME&gt; ./loot --no-sign-request</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Bucket name brute force (combine with Workspace generator target)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>ffuf -u https://FUZZ.s3.amazonaws.com -w /usr/share/wordlists/&lt;WORDLIST&gt;.txt -mc 200,403</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>IMDS metadata retrieval (via SSRF sink, see ssrf.html)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>curl http://169.254.169.254/latest/meta-data/iam/security-credentials/</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Enumerate effective IAM permissions of a found key (authorized test account only)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>aws iam get-account-authorization-details --profile &lt;TEST_PROFILE&gt;
+# or, lightweight enumeration tool:
+python3 enumerate-iam.py --access-key &lt;ACCESS_KEY&gt; --secret-key &lt;SECRET_KEY&gt;</code></pre>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Request/Response Walkthrough: Checking a Bucket's Public Access</h2>
+        <p>You do not need Burp here. One raw <code>curl</code> request tells you everything. First, a bucket that should never be public:</p>
+        <div class="burp-walkthrough">
+          <div>
+            <div class="burp-panel-header is-request"><svg class="icon"><use href="#icon-request"></use></svg> Request — raw curl</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>curl -i https://company-backups.s3.amazonaws.com/</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">-i</span><span class="bwhat">This prints the response headers along with the body. You see the status code and the listing together. No AWS credentials are sent. An anonymous attacker would send the same thing.</span></li>
+              <li><span class="bkey">the bucket name itself</span><span class="bwhat"><code>company-backups</code> is a guessed name. It came from the naming-style guesswork in step 1. This is not a logged-in lookup.</span></li>
+            </ul>
+          </div>
+          <div>
+            <div class="burp-panel-header is-response"><svg class="icon"><use href="#icon-response"></use></svg> Response — what you get back</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw response</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>HTTP/1.1 200 OK
+Content-Type: application/xml
+Server: AmazonS3
+
+&lt;?xml version="1.0" encoding="UTF-8"?&gt;
+&lt;ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"&gt;
+  &lt;Name&gt;company-backups&lt;/Name&gt;
+  &lt;Contents&gt;
+    &lt;Key&gt;db-dump-2026-09-01.sql.gz&lt;/Key&gt;
+    &lt;Size&gt;48213034&lt;/Size&gt;
+  &lt;/Contents&gt;
+  &lt;Contents&gt;
+    &lt;Key&gt;.env.production&lt;/Key&gt;
+    &lt;Size&gt;1184&lt;/Size&gt;
+  &lt;/Contents&gt;
+&lt;/ListBucketResult&gt;</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">HTTP/1.1 200 OK</span><span class="bwhat">This status code is the proof. A private bucket returns <code>403 AccessDenied</code> instead. A 403 does NOT mean "no bucket exists". It means the bucket exists and is set up correctly. Do not mix the two up.</span></li>
+              <li><span class="bkey">&lt;ListBucketResult&gt; body</span><span class="bwhat">The server lists every file in the bucket for an anonymous request. Put this XML in your report. It is direct proof of what is exposed, not just the status code.</span></li>
+              <li><span class="bkey">db-dump-2026-09-01.sql.gz / .env.production</span><span class="bwhat">These two file names turn "open bucket" into "likely database and production password leak". They are the kind of sensitive file that step 3 tells you to look for.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Different Across Providers</h2>
+        <div class="stack-grid">
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> AWS S3</div>
+            <p>Exposure comes from a bucket ACL or a bucket policy with <code>"Principal": "*"</code>. The account-level 'Block Public Access' setting can override it, or can be off. Check all three layers, not just one.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Azure Blob Storage</div>
+            <p>The same mistake is a container set to "Public (anonymous read access)" instead of "Private". The portal looks different. But one toggle still flips the container from "deny by default" to "allow by default".</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> GCP Cloud Storage</div>
+            <p>Here an IAM binding on the bucket gives <code>allUsers</code> or <code>allAuthenticatedUsers</code> a read role, for example <code>roles/storage.objectViewer</code>. The root cause is the same as S3 and Azure. It is just written as an IAM policy binding.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Detection Tips</h2>
+        <table class="detect-table">
+          <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
+          <tbody>
+            <tr><td>Bucket policy review</td><td>Look for <code>"Principal":"*"</code> with an allow effect and no condition block.</td></tr>
+            <tr><td>IAM policy review</td><td>Search for wildcard <code>Action</code> and <code>Resource</code> pairs. Also look for <code>iam:PassRole</code> together with permission to create services. That is a way to gain more rights.</td></tr>
+            <tr><td>Subdomain/bucket discovery</td><td>Check DNS CNAMEs that point at <code>*.s3.amazonaws.com</code>. They can reveal forgotten buckets tied to a target domain.</td></tr>
+            <tr><td>Automated</td><td>Use <code>cloud_enum</code>, <code>S3Scanner</code>, <code>Prowler</code> or <code>ScoutSuite</code> for wider account audits. Use read-only keys and get permission first.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="section">
+        <h2>Common WAF/Filter Bypasses</h2>
+        <ul>
+          <li>A normal WAF is not the issue here. A "bypass" means finding another way in. Examples: a CloudFront site in front of an open bucket. A pre-signed URL used after it should have expired. Copies stored in a second, badly set up bucket.</li>
+          <li>Try region-specific addresses (<code>s3.&lt;region&gt;.amazonaws.com</code>). They may follow different policy rules than you expect.</li>
+        </ul>
+      </section>
+        <div class="callout tip">
+          <svg class="icon"><use href="#icon-tip"></use></svg>
+          <div class="callout-body"><span class="callout-title">Guess bucket names from naming habits, not just brute force</span><p>Companies name buckets in predictable ways, like <code>company-backups</code>, <code>company-prod-assets</code> or <code>company-logs-2026</code>. Build a short wordlist from the company's own habits. It usually beats a big generic list.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>Remediation Guidance</h2>
+        <ul>
+          <li>Turn on S3 Block Public Access for the whole account. Write bucket policies with clear, narrow principals.</li>
+          <li>Give the least access needed (least privilege). Keep <code>Action</code> and <code>Resource</code> narrow. Avoid wildcards. Use permission boundaries and SCPs (account-wide limits).</li>
+          <li>Require IMDSv2. It needs a session token, so SSRF has a harder time. Also set a low hop limit on EC2 instances.</li>
+          <li>Rotate keys and never hard-code them. Use short-lived roles (STS) and secret managers instead of static keys.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Reference Links</h2>
+        <ul class="ref-list">
+          <li><a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/security-best-practices.html" target="_blank" rel="noopener">AWS — S3 security best practices</a><span class="ref-source">AWS Docs</span></li>
+          <li><a href="https://docs.aws.amazon.com/AmazonS3/latest/userguide/access-control-block-public-access.html" target="_blank" rel="noopener">AWS — S3 Block Public Access docs</a><span class="ref-source">AWS Docs</span></li>
+          <li><a href="https://aws.amazon.com/blogs/security/defense-in-depth-open-firewalls-reverse-proxies-ssrf-vulnerabilities-ec2-instance-metadata-service/" target="_blank" rel="noopener">AWS Security Blog — IMDSv2 as defense in depth against SSRF</a><span class="ref-source">AWS</span></li>
+        </ul>
+      </section>
+      <section class="related-pages">
+        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="docker.html"><span>Docker Misconfigurations</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="kubernetes.html"><span>Kubernetes Misconfigurations</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../cicd/exposed-secrets.html"><span>Exposed Secrets & Credential Leakage</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+      </section>
+
+      <div class="mark-understood" data-page-id="aws-s3-iam">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I've read this and understand how to test for AWS S3 & IAM misconfigurations.</label>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>

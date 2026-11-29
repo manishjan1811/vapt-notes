@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>Price Manipulation &amp; Cart Tampering — VAPT_Notes</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content">
+      <h1>Price Manipulation &amp; Cart Tampering <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">Business Logic Flaws</span>
+        Last updated: 2026-10-02
+        <span class="meta-badges"><span class="badge sev-medium"><svg class="icon"><use href="#icon-warning"></use></svg><span class="badge-label">Severity:</span> Medium</span><span class="badge diff-beginner"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Beginner</span></span>
+      </p>
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">Price manipulation means changing the price or quantity in a request so you pay less than you should.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Think of it like...</span><p>A shop where the customer writes the price on the tag at the checkout.</p></div>
+          <div class="simple-card example"><span class="simple-label">Real-life example</span><p>The cart sends "price: 49.99". The attacker changes it to 0.01, and the shop accepts it.</p></div>
+          <div class="simple-card impact"><span class="simple-label">What can go wrong</span><p>Free or very cheap products, and lost money for the business.</p></div>
+        </div>
+      </aside>
+
+      <section class="section">
+        <h2>How the Attack Happens</h2>
+        <ol class="flow">
+          <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Adds an item and catches the checkout request.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">2. Attacker</span><span class="flow-what">Edits the price or quantity inside it.</span></li>
+          <li class="flow-step who-app"><span class="flow-who">3. Website</span><span class="flow-what">Trusts the number it was sent.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">4. Result</span><span class="flow-what">The order goes through at the fake price.</span></li>
+        </ol>
+      </section>
+
+      <div class="quick-ref">
+        <div class="quick-ref-title"><svg class="icon"><use href="#icon-key"></use></svg> Remember These 4 Things</div>
+        <ul><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Never trust a price, total, or discount that comes from the shopper's own request.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Negative quantities, weird rounding, and switching currency are all the same bug in disguise.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Multi-step checkouts often re-trust a value from an earlier step.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>The server should always look up the real price itself, never accept one from the request.</span></li></ul>
+      </div>
+
+
+      <section class="section">
+        <h2>Explanation</h2>
+        <p>
+          This bug happens when a site trusts a value sent by the shopper's browser.
+          That could be a price, a quantity, a currency, or a discount code.
+          Instead, the site should always look up the real price itself.
+        </p>
+        <p>
+          Because the site doesn't check this, an attacker can pay less than the real price.
+          In bad cases, they can even get money back instead of paying.
+          They do this by changing values before the checkout finishes.
+          This is not a code-injection bug. The request looks perfectly normal.
+          The site just never checks the numbers against its own records.
+        </p>
+      </section>
+        <div class="callout tip">
+          <svg class="icon"><use href="#icon-tip"></use></svg>
+          <div class="callout-body"><span class="callout-title">Intercept and tamper every numeric field in checkout</span><p>Catch the whole checkout flow with a proxy tool. Try changing every price, quantity, and discount field you can find. Even fields that look locked in the page can still work if the server accepts them.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>How It Works</h2>
+        <ul>
+          <li><strong>Negative quantity</strong> — a cart line item accepts a negative number. This can flip the total, and sometimes push it below zero. That can trigger a refund instead of a charge.</li>
+          <li><strong>Currency confusion</strong> — the site accepts a <code>currency</code> field without checking it matches what's shown on screen. The same number can be worth far less in another currency. Some currencies also use no decimal places at all, which can confuse a simple converter.</li>
+          <li><strong>Client-side price tampering</strong> — the price is sent from the browser, in a hidden field or a JSON body. The server trusts it, instead of looking the price up itself using the product's ID.</li>
+          <li><strong>Discount stacking abuse</strong> — two discount codes, or a code plus a referral bonus, each get checked on their own. Nobody checks the combined total. They stack past the intended limit.</li>
+          <li><strong>IDOR on a price field</strong> — the cart keeps the price or product ID in the browser instead of the server. Swapping in a cheap product's ID or price lets an expensive item check out cheap.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Step-by-Step: How To Test For It</h2>
+        <ol class="workflow-steps">
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Add an item and catch the checkout request</span>
+              <p>Catch the request with Burp. Look at the full body sent, not just what the page shows you.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Look for a price or quantity in the body</span>
+              <p>Check if the request sends something like <code>"price":49.99</code>, instead of just a product ID. If a price is there, try changing it to <code>"price":0.01</code> in Repeater.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Test negative quantities</span>
+              <p>Try <code>"quantity":-5</code>. On a weak system, this can inflate a refund or push the total below zero.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Test discount stacking</span>
+              <p>Can the same code apply twice? Can two codes combine? Submit every code you hold at once and see if a limit stops you.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Test the last step separately</span>
+              <p>Sometimes the first step recalculates the total correctly, but a "resume checkout" step trusts the old total again. Always test the last step on its own.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section">
+        <h2>Example Payloads</h2>
+        <p>Adapt the field names to the real site. Only test a target you have permission to test.</p>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>Negative quantity in add-to-cart JSON body</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>POST &lt;TARGET_URL&gt;/api/cart/items
+Content-Type: application/json
+Cookie: &lt;SESSION_COOKIE&gt;
+
+{"product_id": "&lt;PRODUCT_ID&gt;", "quantity": -5}</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>Currency confusion at checkout</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>POST &lt;TARGET_URL&gt;/api/checkout
+Content-Type: application/json
+Cookie: &lt;SESSION_COOKIE&gt;
+
+{"order_id": "&lt;ORDER_ID&gt;", "currency": "&lt;LOW_VALUE_CURRENCY_CODE&gt;", "amount": "&lt;DISPLAYED_NUMERIC_PRICE&gt;"}</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>IDOR — swap a cheap product ID into an expensive cart line</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>PUT &lt;TARGET_URL&gt;/api/cart/items/&lt;EXPENSIVE_LINE_ITEM_ID&gt;
+Content-Type: application/json
+Cookie: &lt;SESSION_COOKIE&gt;
+
+{"product_id": "&lt;CHEAP_PRODUCT_ID&gt;", "price": "&lt;CHEAP_PRODUCT_PRICE&gt;"}</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>Discount stacking — using two valid codes in one request</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>POST &lt;TARGET_URL&gt;/api/cart/apply-discounts
+Content-Type: application/json
+Cookie: &lt;SESSION_COOKIE&gt;
+
+{"order_id": "&lt;ORDER_ID&gt;", "codes": ["&lt;WELCOME10_CODE&gt;", "&lt;REFERRAL20_CODE&gt;", "&lt;CLEARANCE_CODE&gt;"]}</code></pre>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Burp Suite Walkthrough: Tampering With A Client-Supplied Price</h2>
+        <p>Below, a checkout accepts whatever price the browser sends, instead of looking up the real price itself.</p>
+        <div class="burp-walkthrough">
+          <div>
+            <div class="burp-panel-header is-request"><svg class="icon"><use href="#icon-request"></use></svg> Request — checkout with a tampered price field</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>POST /api/checkout HTTP/1.1
+Host: shop.example.com
+Content-Type: application/json
+Content-Length: 35
+Cookie: session_id=attackersessiontoken
+
+{"item_id":42,"price":0.01,"qty":1}</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">"price":0.01</span><span class="bwhat">The real price for item 42 might be $499.99. The bug is simple: the browser can send its own price at all. This value was changed to 1 cent in Repeater.</span></li>
+              <li><span class="bkey">"item_id":42</span><span class="bwhat">This is the only field the server should need. The real price, the stock level, and any limits should come from the server's own lookup of this ID, never from the request body.</span></li>
+            </ul>
+          </div>
+          <div>
+            <div class="burp-panel-header is-response"><svg class="icon"><use href="#icon-response"></use></svg> Response — order placed at the attacker-supplied price</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw response</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"status":"confirmed","order_id":9931,"item_id":42,"charged":0.01}</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">"charged":0.01</span><span class="bwhat">The server confirmed the order at the attacker's price of $0.01. It never checked item 42's real stored price. It just believed whatever the request said.</span></li>
+              <li><span class="bkey">the fix</span><span class="bwhat">The server must always work out the total itself, using its own stored data looked up by <code>item_id</code>. Never trust a <code>price</code> sent by the browser, even if it usually matches the real price.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Different On Different Tech Stacks</h2>
+        <div class="stack-grid">
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> WordPress / WooCommerce</div>
+            <p>WooCommerce's own checkout works out prices itself, so this bug is rare in the core. It shows up more in custom plugins and "quick checkout" add-ons that skip WooCommerce's own total calculation.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Headless commerce / custom checkout</div>
+            <p>Sites with a custom checkout built on top of a pricing API are a common hotspot. The custom glue code often just forwards whatever price the frontend sends, instead of checking it.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Any stack — the real pattern</div>
+            <p>This bug isn't tied to any language. It happens whenever custom checkout code trusts a price, quantity, or discount sent by the browser. Any custom checkout needs to be checked for this.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Detection Tips</h2>
+        <table class="detect-table">
+          <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
+          <tbody>
+            <tr><td>Field fuzzing</td><td>Try negative, zero, huge, and non-number values in quantity and price fields.</td></tr>
+            <tr><td>Server-side re-derivation</td><td>Compare the final charged amount to the real catalog price. Any client value that changes the charge is a finding.</td></tr>
+            <tr><td>Currency switching</td><td>Add every currency the store offers to the checkout request. Compare what actually gets charged after conversion.</td></tr>
+            <tr><td>Coupon combination fuzzing</td><td>Submit every valid code you have in one request. Check whether a stacking limit is actually enforced.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="section">
+        <h2>Common WAF/Filter Bypasses</h2>
+        <ul>
+          <li><strong>Client-side-only validation</strong> — a field limit set only in the browser, like <code>&lt;input min="1"&gt;</code>, does nothing once you replay the request with a tool like Burp Repeater or curl.</li>
+          <li><strong>Inconsistent validation across endpoints</strong> — "add to cart" checks the price strictly, but a separate "update cart line" endpoint skips the same check. That gives you a second way in.</li>
+          <li><strong>Unit confusion</strong> — sending a price or quantity in the wrong unit, like cents instead of dollars, can slip past a check built for only one unit.</li>
+          <li><strong>Rounding abuse</strong> — a price with many decimal places, or a quantity just past a rounding point, can shift the final total in your favor.</li>
+        </ul>
+      </section>
+        <div class="callout warning">
+          <svg class="icon"><use href="#icon-warning"></use></svg>
+          <div class="callout-body"><span class="callout-title">Watch for server-side recomputation that still trusts an upstream field</span><p>Some sites recalculate the total on the server. But they still trust a price or discount the browser sent. That just moves the problem one step over. Check that the whole calculation traces back to the server's own data.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>Remediation Guidance</h2>
+        <ul>
+          <li>Always work out the price, tax, and total yourself on the server, at the final confirmation step. Never trust a price or currency the browser sends.</li>
+          <li>Block zero or negative quantities on the server. Check the currency against what the product is actually sold in.</li>
+          <li>Check the price and ownership of every cart item again at checkout, not just when it was added. Treat every checkout as a fresh check.</li>
+          <li>Check discount stacking rules on the server, like a maximum combined discount, instead of checking each code alone.</li>
+          <li>Do money math in whole cents on the server, not with decimal numbers, to avoid rounding bugs.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Reference Links</h2>
+        <ul class="ref-list">
+          <li><a href="https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/11-Business_Logic_Testing/" target="_blank" rel="noopener">OWASP WSTG — Business Logic Testing</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://portswigger.net/web-security/logic-flaws" target="_blank" rel="noopener">PortSwigger — Business Logic Vulnerabilities</a><span class="ref-source">PortSwigger</span></li>
+          <li><a href="https://cwe.mitre.org/data/definitions/841.html" target="_blank" rel="noopener">CWE-841 — Improper Enforcement of Behavioral Workflow</a><span class="ref-source">MITRE CWE</span></li>
+        </ul>
+      </section>
+      <section class="related-pages">
+        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="race-condition-exploits.html"><span>Race Condition Exploits</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../web/idor.html"><span>Insecure Direct Object Reference (IDOR)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../api/rest-api-flaws.html"><span>REST API Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+      </section>
+
+      <div class="mark-understood" data-page-id="price-manipulation">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I've read this and understand how to test for price manipulation.</label>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>

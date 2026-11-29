@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>Glossary — Hard Words in Plain English — VAPT_Notes</title>
+<meta name="description" content="Every technical word used on this site, explained in one short everyday sentence. Search it, or just hover over any dotted word on any page." />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content" data-no-glossary>
+      <h1>Glossary <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">Learning Path</span>
+        Last updated: 2026-10-02
+        <span class="meta-badges"><span class="badge diff-beginner"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Beginner</span></span>
+      </p>
+
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">Security has a lot of strange words. This page explains every one of them in a single easy sentence. You do not need to memorize anything.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Easiest way to use it</span><p>On any other page, hover over (or tap) a word with a dotted underline. A small box shows its meaning.</p></div>
+          <div class="simple-card example"><span class="simple-label">Looking for one word?</span><p>Type it in the search box below. It also searches inside the meanings.</p></div>
+        </div>
+      </aside>
+
+      <div class="toolbar">
+        <input type="text" id="glossary-search" class="search-input" placeholder="Search a word, for example: cookie, token, CORS..." autocomplete="off" />
+      </div>
+      <div class="result-count" id="glossary-count"></div>
+
+      <div id="glossary-list"></div>
+
+      <section class="related-pages">
+        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid">
+          <a class="related-card" href="methodology.html"><span>Where Do I Even Start?</span><svg class="icon"><use href="#icon-link"></use></svg></a>
+          <a class="related-card" href="burp-suite-basics.html"><span>Burp Suite, Line by Line</span><svg class="icon"><use href="#icon-link"></use></svg></a>
+        </div>
+      </section>
+
+      <div class="mark-understood" data-page-id="glossary">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I know where to look when I find a word I do not understand.</label>
+      </div>
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>

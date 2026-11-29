@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>Changelog — VAPT_Notes</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"><!-- rendered by main.js --></aside>
+
+    <main class="content">
+      <h1>Changelog</h1>
+      <p class="page-meta">Every page in this knowledge base, when it was scaffolded, and its path.</p>
+
+      <div id="changelog-list">
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc"><code>index.html</code> — Initial scaffold (home: nav, search, tag filters)</div></div>
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc"><code>workspace.html</code> — Initial scaffold (recon/payload generator)</div></div>
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc"><code>changelog.html</code> — Initial scaffold</div></div>
+
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc"><code>pages/web/xss.html</code> — Initial scaffold (full content)</div></div>
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc"><code>pages/web/sqli.html</code> — Initial scaffold (full content)</div></div>
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc"><code>pages/web/ssrf.html</code> — Initial scaffold (full content)</div></div>
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc"><code>pages/web/csrf.html</code> — Initial scaffold (stub)</div></div>
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc"><code>pages/web/idor.html</code> — Initial scaffold (stub)</div></div>
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc"><code>pages/web/auth-bypass.html</code> — Initial scaffold (stub)</div></div>
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc"><code>pages/web/session-flaws.html</code> — Initial scaffold (stub)</div></div>
+
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc"><code>pages/files/file-upload.html</code> — Initial scaffold (full content)</div></div>
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc"><code>pages/files/deserialization.html</code> — Initial scaffold (full content)</div></div>
+
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc"><code>pages/api/jwt.html</code> — Initial scaffold (full content)</div></div>
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc"><code>pages/api/graphql.html</code> — Initial scaffold (full content)</div></div>
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc"><code>pages/api/rest-api-flaws.html</code> — Initial scaffold (stub)</div></div>
+
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc"><code>pages/cloud/aws-s3-iam.html</code> — Initial scaffold (full content)</div></div>
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc"><code>pages/cloud/docker.html</code> — Initial scaffold (full content)</div></div>
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc"><code>pages/cloud/kubernetes.html</code> — Initial scaffold (stub)</div></div>
+
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc"><code>pages/mobile/insecure-storage.html</code> — Initial scaffold (full content)</div></div>
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc"><code>pages/mobile/improper-platform-usage.html</code> — Initial scaffold (full content)</div></div>
+
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc">Expanded CSRF/IDOR/auth-bypass/session-flaws/REST API flaws/Kubernetes pages to full content</div></div>
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc">Added XXE/SSTI/command-injection payload templates to workspace generator</div></div>
+
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc"><code>js/highlight.js</code> — New lightweight, dependency-free syntax highlighter for all <code>&lt;pre&gt;&lt;code&gt;</code> blocks site-wide (command names, flags, strings, comments, URLs, placeholders). Wired into <code>main.js</code> boot for static pages and re-run by <code>generator.js</code> after each Workspace generation. Copy buttons still copy raw plain text (they read <code>.textContent</code>).</div></div>
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc">Added NoSQL Injection (MongoDB operator/login-bypass probes), GraphQL Introspection &amp; Abuse (introspection query, alias/array batching rate-limit bypass), and HTTP Request Smuggling (CL.TE / TE.CL / TE.TE raw request text templates) payload categories to the Workspace generator's Exploitation Prep output and the downloadable recon plan</div></div>
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc">New category <strong>Business Logic Flaws</strong>: <code>pages/logic/race-condition-exploits.html</code> and <code>pages/logic/price-manipulation.html</code> — initial scaffold (stub)</div></div>
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc">New category <strong>CI/CD &amp; Secrets Security</strong>: <code>pages/cicd/exposed-secrets.html</code> and <code>pages/cicd/pipeline-misconfig.html</code> — initial scaffold (stub)</div></div>
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc">Expanded race-condition-exploits/price-manipulation/exposed-secrets/pipeline-misconfig pages to full content.</div></div>
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc">Design system completion pass: fixed a layout bug where a long unbreakable line inside a <code>&lt;pre&gt;</code> (e.g. chained recon commands, GraphQL <code>curl</code> payloads) forced the whole page to scroll horizontally instead of just that code block, by giving <code>main.content</code> <code>min-width: 0</code> as a grid item. Also fixed the light theme, whose palette was scoped only to <code>[data-theme="auto"]</code> and so never actually applied when <code>data-theme="light"</code> was set directly — it's now its own reachable rule. Added a working sidebar light/dark toggle (<code>js/main.js</code>, new <code>.theme-toggle</code> styles) that persists the choice in <code>localStorage</code> and is applied by a small inline script in every page's <code>&lt;head&gt;</code> before <code>css/style.css</code> paints, avoiding a flash of the wrong theme.</div></div>
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc">
+          <strong>Major content pass — new "Learning Path" category and a beginner-first redesign of every vuln page.</strong>
+          New category with 4 guides, shown first in the sidebar: <code>pages/guide/methodology.html</code> (the exact order of operations from reading a program's scope through writing a report), <code>pages/guide/burp-suite-basics.html</code> (a real HTTP request and response annotated header-by-header, plus a status-code reference table), <code>pages/guide/tech-stack-fingerprinting.html</code> (recognizing WordPress/PHP/Node/Java/Python/.NET from the outside, and why it changes how you test), and <code>pages/guide/resources.html</code> (HackerOne, Bugcrowd, Intigriti, YesWeHack, PortSwigger Academy, TryHackMe, HackTheBox, OWASP, and the LostSec/coffinxp methodology write-ups and GitHub recon toolkit — all verified via web search before linking).
+          Added a "Start Here" banner to <code>index.html</code> linking those 4 guides in order, and a small local progress tracker (a "mark as understood" checkbox on every page, persisted in <code>localStorage</code>, reflected back as checkmarks on the homepage cards and sidebar nav — nothing leaves the browser).
+          Three new reusable components added to the design system (<code>css/style.css</code>, icons in <code>js/main.js</code>): <code>.workflow-steps</code> (a numbered "do this, then this" box), <code>.burp-walkthrough</code> (an annotated request/response pair reusing the existing code-block component, with a line-by-line <code>.burp-annotations</code> explanation underneath), and <code>.stack-grid</code> (tech-stack-specific comparison cards).
+          All 21 existing vulnerability pages were then updated with all three: a step-by-step testing order, a worked, annotated real-world request/response example, and notes on how the bug differs across tech stacks — without altering any of their existing content.
+          While auditing the result, also found and fixed a site-wide pre-existing bug: several pages (<code>price-manipulation</code>, <code>race-condition-exploits</code>, <code>exposed-secrets</code>, <code>pipeline-misconfig</code>, <code>rest-api-flaws</code>) had <code>&lt;PLACEHOLDER&gt;</code>-style tokens inside <code>&lt;pre&gt;&lt;code&gt;</code> blocks written as raw <code>&lt;TARGET_URL&gt;</code> instead of HTML-escaped — browsers silently parsed these as unknown tags and dropped the placeholder text entirely, so copy-pasting those example commands produced a broken command with the placeholder missing and no visible sign why. All now correctly escaped and verified to render and copy as plain text.
+        </div></div>
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc">
+          <strong>New tool: <code>header-analyzer.html</code> — Header Analyzer.</strong>
+          Paste any raw HTTP response (from Burp, a browser's Network tab, or <code>curl -I</code>) and it runs entirely client-side (<code>js/header-analyzer.js</code>, no network request, nothing fetched) against ~11 well-known security headers: CSP, HSTS, X-Frame-Options, X-Content-Type-Options, Referrer-Policy, Permissions-Policy, every <code>Set-Cookie</code> individually (HttpOnly/Secure/SameSite), CORS (<code>Access-Control-Allow-Origin</code>/<code>-Credentials</code>), <code>Server</code>/<code>X-Powered-By</code> version disclosure, <code>Cache-Control</code>, and the now-deprecated <code>X-XSS-Protection</code>.
+          For every missing or weak header it explains <em>why</em> it's weak, which vulnerability class it maps to (linked to the relevant page on this site), and shows the correct configuration in a copy-ready code block. Includes a one-click weak/strong example pair so it's usable without a real target handy.
+          Added as a new top-level sidebar link (between Workspace and Changelog). Caught and fixed a double-escaping bug in my own first draft (the Server/X-Powered-By rules pre-escaped a value that the renderer then escaped a second time) before shipping it.
+        </div></div>
+        <div class="changelog-entry"><div class="date">2026-10-02</div><div class="desc">
+          <strong>Plain-language pass: every explanation rewritten for non-technical readers.</strong>
+          Each vulnerability page now opens with an "In simple words" box (a plain definition, an everyday analogy, a real-life example, and what can go wrong) and a "How the Attack Happens" step diagram. The old "TL;DR" box became "Remember These 4 Things", and all prose was rewritten in short sentences with the same technical facts. Measured with a Flesch reading-ease script: the average across all pages went from about 47 to 72 (60+ counts as plain English), and no page scores below 67.
+          New helpers in <code>js/glossary.js</code>: hover or tap tooltips for 108 technical words (first mention per page, never inside code or links), an "On this page" chip row, and a reading-time label. A searchable Glossary page was added to the Learning Path (<code>pages/guide/glossary.html</code>).
+          <code>header-analyzer.html</code> now shows an "In simple words" line for every finding, with the technical reason in a collapsible box. <code>workspace.html</code> now explains each phase and command group in one plain sentence, and the plan button is labelled correctly as a download (it saves a file, it does not copy). The homepage got simpler wording and quick links to the tools.
+        </div></div>
+        <div class="changelog-entry"><div class="date">2026-11-29</div><div class="desc">
+          <strong>Open-source release and three new 2026 pages.</strong>
+          New category <strong>AI &amp; LLM Security</strong>: <code>pages/ai/prompt-injection.html</code> (direct and indirect injection, output-based data exfiltration, improper output handling, tool abuse, with harmless canary payloads) and <code>pages/ai/mcp-agent-security.html</code> (tool poisoning, rug pulls, tool shadowing, injection through tool results, and classic server bugs such as CVE-2025-6514 and CVE-2025-49596).
+          New Cloud page <code>pages/cloud/supabase-firebase.html</code>: missing or open Row Level Security, user-editable metadata in policies, views and <code>SECURITY DEFINER</code> functions that skip RLS, leaked <code>service_role</code> / <code>sb_secret_</code> keys, storage buckets and Firebase rules, plus safe fix SQL.
+          Ten new glossary words (LLM, MCP, RLS and more). Fixed the sidebar's "current page" highlight, which only worked when the folder was named <code>VAPT_Notes</code>, so it now works on GitHub Pages and any other host. Added author credit, social preview tags and a link to the GitHub source.
+        </div></div>
+        <div class="changelog-entry"><div class="date">2026-11-29</div><div class="desc">
+          <strong>Fact-check pass before going public: 45 corrections across 21 pages.</strong>
+          Every CVE reference was checked against NVD. Twelve pointed at a CVE for a different bug class (for example, a libwebp heap overflow on the XSS page). These now use matching examples, such as jQuery CVE-2020-11022 for XSS, MOVEit CVE-2023-34362 for SQLi and tj-actions CVE-2025-30066 for CI/CD. Five dead or wrong reference links were fixed, and the mobile page now uses the OWASP Mobile Top 10 2024 numbering.
+          Commands fixed: MySQL time-based SQLi comment syntax, <code>curl -I</code> vs <code>-i</code>, the <code>aapt</code> exported-component grep (now <code>apktool</code>), <code>run-as</code> / <code>adb pull</code> on non-debuggable apps, the MobSF launch command, the git history pathspec for <code>.env</code> files, and GitHub code-search syntax.
+          Outdated claims updated: SameSite=Lax default (Chromium only), <code>SameSite=None</code> needs <code>Secure</code>, wildcard CORS without credentials, the GitHub Actions default token (read-only since February 2023), secrets on same-repo vs fork PRs, a realistic <code>workflow_run</code> artifact-poisoning example, Lambda has no IMDS, Apollo introspection in production, PHP 8.1 <code>htmlspecialchars</code> defaults, deprecated <code>EncryptedSharedPreferences</code>, <code>adb backup</code> limits, Android 12 explicit <code>exported</code>, and that leaked secrets must be rotated, not just scrubbed from history.
+          Also fixed site-wide: on phones, a long token or command line could widen the whole page. Now every page fits a 375px screen and long code scrolls inside its own block.
+        </div></div>
+        <div class="changelog-entry"><div class="date">2026-11-29</div><div class="desc">
+          <strong>Second review: tools tested in the browser, new pages re-checked.</strong>
+          <code>workspace.html</code>: the target box now accepts only a plain domain, IP, host:port or simple URL. Before, a pasted value like <code>example.com; rm -rf ~</code> went straight into the copy-paste commands.
+          <code>header-analyzer.html</code>: <code>Access-Control-Allow-Origin: *</code> with credentials is now <em>medium</em>, not critical, because browsers refuse that pair. The analyzer now explains how to test for the real danger, a reflected Origin. There are also new checks for <code>null</code> with credentials, and for a specific origin with credentials.
+          Supabase page updated for Supabase's 2026 changes: the OpenAPI root now needs a secret key, and new tables are no longer exposed to <code>anon</code> automatically. Other fixes on that page: a <code>count=exact</code> partial read returns <code>206</code>; <code>revoke execute</code> must cover <code>public</code> too; RPC is probed with read-only GET first; and non-US Realtime Database URLs are covered.
+          MCP page: the OWASP mapping now includes LLM01 and the Agentic Top 10, <code>~/.claude.json</code> is in the config search, and there is a data-sharing warning for Snyk Agent Scan.
+        </div></div>
+      </div>
+
+      <footer class="site-footer">VAPT_Notes changelog — manually maintained, one line per page.</footer>
+    </main>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/highlight.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>

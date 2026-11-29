@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>Improper Platform Usage (Mobile) — VAPT_Notes</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content">
+      <h1>Improper Platform Usage (Mobile) <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">Mobile</span>
+        Last updated: 2026-11-29
+        <span class="meta-badges"><span class="badge sev-medium"><svg class="icon"><use href="#icon-warning"></use></svg><span class="badge-label">Severity:</span> Medium</span><span class="badge diff-beginner"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Beginner</span></span>
+      </p>
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">Improper platform usage means an app misuses the phone's built-in features. That opens a door for other apps.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Think of it like...</span><p>A shop with a back door marked 'staff only' that is never locked.</p></div>
+          <div class="simple-card example"><span class="simple-label">Real-life example</span><p>An app has a special link that opens its reset-password screen. Another app triggers that link with a fake code.</p></div>
+          <div class="simple-card impact"><span class="simple-label">What can go wrong</span><p>Other apps or web pages can trigger actions inside the app.</p></div>
+        </div>
+      </aside>
+
+      <section class="section">
+        <h2>How the Attack Happens</h2>
+        <ol class="flow">
+          <li class="flow-step who-app"><span class="flow-who">1. App</span><span class="flow-what">Leaves a door open: a special link or a shared part.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">2. Attacker</span><span class="flow-what">Another app or web page uses that door.</span></li>
+          <li class="flow-step who-app"><span class="flow-who">3. App</span><span class="flow-what">Trusts it, with no check at all.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">4. Result</span><span class="flow-what">The attacker triggers actions inside the app.</span></li>
+        </ol>
+      </section>
+
+      <div class="quick-ref">
+        <div class="quick-ref-title"><svg class="icon"><use href="#icon-key"></use></svg> Remember These 4 Things</div>
+        <ul><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Misusing the phone's own safety features is a common bug: exported parts, weak Keychain rules, too many permissions.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>An exported Android part with no permission check can be opened directly by any other app.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Asking for more permissions than the app needs (contacts, location) adds risk for no reason.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>A WebView with a JavaScript bridge and no checks can turn a small web bug into full device access.</span></li></ul>
+      </div>
+
+
+      <section class="section">
+        <h2>Explanation</h2>
+        <p>
+          Improper Platform Usage means an app misuses the phone's own safety features. Examples:
+          Android parts left open to other apps, asking for too many permissions, a badly set up
+          WebView (an in-app browser), or ignoring the phone's rules for safe communication between
+          apps (Intents, URL links, Keychain rules).
+        </p>
+      </section>
+        <div class="callout tip">
+          <svg class="icon"><use href="#icon-tip"></use></svg>
+          <div class="callout-body"><span class="callout-title">Check every exported part, not just the main screen</span><p>Decompile the APK and check the manifest for parts marked <code>exported="true"</code>. Each one is a possible way in, reachable from any other app on the phone, even a bad one. Test opening them directly with <code>adb</code>, skipping the app's own screens.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>How It Works</h2>
+        <ul>
+          <li><strong>Exported Activities/Services/Receivers</strong> (Android) — these are parts of the app. They may be marked <code>exported="true"</code>. On apps that target Android 11 (API 30) or lower, an intent-filter also exports them by accident. With no permission check, any other app can open them.</li>
+          <li><strong>Insecure WebView config</strong> — a WebView is an in-app browser. Turning on JavaScript, and exposing a bridge (<code>addJavascriptInterface</code>) to untrusted pages, opens the door to file access and bridge abuse. So does skipping SSL error checks.</li>
+          <li><strong>Custom URL scheme hijacking</strong> — this is a weakly checked custom link handler, like <code>myapp://</code>. A bad app or a link can abuse it. It can trigger actions it should not, like leaking a login token.</li>
+          <li><strong>Over-broad permissions</strong> — asking for risky permissions (contacts, SMS, location "always") the app does not truly need. This adds to the damage any other bug can cause.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Step-by-Step: How To Test For Improper Platform Usage</h2>
+        <ol class="workflow-steps">
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check the Android manifest for exported parts</span>
+              <p>Decompile the APK. Look for Activities, Services, BroadcastReceivers and ContentProviders marked <code>android:exported="true"</code>. On apps that target API 30 or lower, also check parts with an intent-filter and no <code>exported</code> attribute. Those are exported by default. Any other app on the phone can open these directly. This skips your app's own screen and its checks.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check custom URL links and deep links</span>
+              <p>Find every custom link the app registers, like <code>myapp://...</code>. Check if it validates what gets passed in before acting on it. Unchecked deep link values are a classic way around the app's normal rules. If a value ends up inside a WebView, it can also inject content.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check the WebView setup</span>
+              <p>Is a JavaScript-to-native bridge turned on (Android's <code>addJavascriptInterface</code>)? Does the WebView ever load a page the app does not fully control? Either one turns a web bug into a device-level attack surface.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check for permissions unrelated to what the app does</span>
+              <p>A flashlight app asking for SMS or contacts access is a red flag. Every permission the app does not truly need is extra risk it did not have to take on.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check certificate pinning</span>
+              <p>Is pinning actually turned on? Or can Burp read the app's HTTPS traffic using just the normal CA-install steps from the Burp Suite guide? If a plain proxy is enough to see the traffic, pinning is missing or broken.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section">
+        <h2>Example Payloads</h2>
+        <div class="code-block">
+          <div class="code-block-header"><span>List exported components (Android)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>apktool d &lt;APP_NAME&gt;.apk -o decompiled/
+grep -n 'android:exported="true"' decompiled/AndroidManifest.xml</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Invoke an exported Activity directly via adb</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>adb shell am start -n &lt;PACKAGE_NAME&gt;/&lt;EXPORTED_ACTIVITY&gt; --es "&lt;EXTRA_KEY&gt;" "&lt;EXTRA_VALUE&gt;"</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Trigger a custom URL scheme deep link</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>adb shell am start -a android.intent.action.VIEW -d "myapp://&lt;ENDPOINT&gt;?&lt;PARAM&gt;=&lt;VALUE&gt;"</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>WebView JS bridge probe (requires app under test to load attacker-controlled content)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>&lt;script&gt;
+  if (window.&lt;JS_INTERFACE_NAME&gt;) {
+    &lt;JS_INTERFACE_NAME&gt;.&lt;EXPOSED_METHOD&gt;('test');
+  }
+&lt;/script&gt;</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>objection — runtime exploration of exported components / webviews</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>objection -g &lt;PACKAGE_NAME&gt; explore</code></pre>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Burp Suite Walkthrough: A Deep Link Walking Straight Into an API Call</h2>
+        <p>Route the app's own traffic through Burp just like a website's. Use the same CA-cert and proxy setup from the Burp Suite guide, pointed at the phone or emulator. Here is a bad deep link as the app receives it. See the API call it triggers, with no checks.</p>
+        <div class="burp-walkthrough">
+          <div>
+            <div class="burp-panel-header is-request"><svg class="icon"><use href="#icon-request"></use></svg> Deep link fired (by another app, or a plain webpage link)</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Incoming Intent / URL</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>adb shell am start -a android.intent.action.VIEW \
+  -d "myapp://reset-password?token=abc123&amp;user=victim@example.com"</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">token=abc123</span><span class="bwhat">Nothing here proves this token really came from this app's own password-reset screen. Any other app, or a web page with a plain link, can send the app this exact URL.</span></li>
+              <li><span class="bkey">user=victim@example.com</span><span class="bwhat">This tells the app whose password to reset. It is fully supplied by whoever triggered the link, with no check against anything the app itself issued.</span></li>
+            </ul>
+          </div>
+          <div>
+            <div class="burp-panel-header is-response"><svg class="icon"><use href="#icon-response"></use></svg> Result — the app forwards it straight into the reset API</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Captured in Burp</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>POST /api/reset-password HTTP/1.1
+Host: api.myapp-service.com
+Content-Type: application/json
+Content-Length: 52
+
+{"token":"abc123","email":"victim@example.com"}</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">token / email fields</span><span class="bwhat">Pulled straight out of the deep link's address and dropped into the request body, unchanged. The app never checked if this token was really issued to the current user. It never checked if it even came from its own servers.</span></li>
+              <li><span class="bkey">the actual bug</span><span class="bwhat">The app trusts a deep link's values without checking where they came from. Any app, or a bad webpage, can trigger this flow. It just needs the victim to open one link.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Different On Different Platforms</h2>
+        <div class="stack-grid">
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Native Android</div>
+            <p>The manifest <code>exported="true"</code> mistake above is specific to Android. It comes from Android's own Intent and component system. iOS has no exact match, but has its own version of the same problem: universal links, covered next.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Native iOS</div>
+            <p>Look for misuse of <code>LSApplicationQueriesSchemes</code> (declaring or checking other apps' URL schemes more widely than needed). Also look for Keychain access-group sharing set up badly between an app and its extensions. The mechanism is different from Android's exported parts, but the mistake is the same: trusting other apps too much.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> React Native / Flutter</div>
+            <p>The cross-platform layer does not protect against a bad native plugin. A risky native module can bring back any bug above. Think exported parts, bad WebView setup, or link handling. This can happen even inside a "cross-platform" app. Always check what native code a package actually ships.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Detection Tips</h2>
+        <table class="detect-table">
+          <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
+          <tbody>
+            <tr><td>Manifest review</td><td>Check every <code>&lt;activity&gt;</code>, <code>&lt;service&gt;</code>, <code>&lt;receiver&gt;</code> and <code>&lt;provider&gt;</code> marked <code>exported="true"</code> or with an intent-filter and no <code>permission</code> attribute.</td></tr>
+            <tr><td>Permission audit</td><td>Compare the permissions asked for against what the app actually needs to do.</td></tr>
+            <tr><td>WebView config review</td><td>Check decompiled code for <code>addJavascriptInterface</code>, <code>setAllowFileAccess(true)</code>, and skipped SSL error checks.</td></tr>
+            <tr><td>Automated</td><td><code>MobSF</code>'s static scan flags exported parts and risky WebView settings on its own.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="section">
+        <h2>Common WAF/Filter Bypasses</h2>
+        <ul>
+          <li>A normal WAF does not apply here. The closest "bypass" is skipping screen-only checks on an exported part. Call it directly with <code>adb</code> or an Intent, instead of through the app's normal screens.</li>
+          <li>Deep link parameter smuggling means adding extra or repeated values. This reaches code the developer never expected from outside the app.</li>
+        </ul>
+      </section>
+        <div class="callout warning">
+          <svg class="icon"><use href="#icon-warning"></use></svg>
+          <div class="callout-body"><span class="callout-title">A WebView JS bridge is a device-level attack surface</span><p>A WebView can expose native methods to JavaScript, for example Android's <code>addJavascriptInterface</code>. If it also loads content it does not fully control, that bridge becomes a serious risk. A web bug can turn into code running on the device. Treat any JS-bridge WebView as high-risk until its content source is locked down.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>Remediation Guidance</h2>
+        <ul>
+          <li>Set <code>exported="false"</code> on any part that other apps do not need to open. Protect truly exported parts with signature-level permissions.</li>
+          <li>Ask for only the minimum permissions needed. Use scoped or runtime permissions, and explain to users why you need each one.</li>
+          <li>Do not expose native bridges to WebView content you do not fully control. Turn off file access and JavaScript where not needed. Check all deep link input the same way you would check server input.</li>
+          <li>Treat all data from Intents or URL schemes as untrusted. Check and confirm it before acting on it.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Reference Links</h2>
+        <ul class="ref-list">
+          <li><a href="https://owasp.org/www-project-mobile-top-10/2023-risks/m8-security-misconfiguration" target="_blank" rel="noopener">OWASP Mobile Top 10 (2024) — M8: Security Misconfiguration (formerly M1:2016 Improper Platform Usage)</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://mas.owasp.org/MASTG/" target="_blank" rel="noopener">OWASP MASTG — Platform Interaction tests</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2020-0096" target="_blank" rel="noopener">CVE-2020-0096 — Android "StrandHogg" task hijacking via improper component/task usage</a><span class="ref-source">NVD</span></li>
+        </ul>
+      </section>
+      <section class="related-pages">
+        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="insecure-storage.html"><span>Insecure Data Storage (Mobile)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../web/auth-bypass.html"><span>Authentication Bypass</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../web/session-flaws.html"><span>Session Management Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+      </section>
+
+      <div class="mark-understood" data-page-id="improper-platform-usage">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I've read this and understand how to test for improper platform usage on mobile.</label>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>

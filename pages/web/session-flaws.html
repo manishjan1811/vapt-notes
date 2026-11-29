@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>Session Management Flaws — VAPT_Notes</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content">
+      <h1>Session Management Flaws <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">Web App Vulns</span>
+        Last updated: 2026-11-29
+        <span class="meta-badges"><span class="badge sev-high"><svg class="icon"><use href="#icon-warning"></use></svg><span class="badge-label">Severity:</span> High</span><span class="badge diff-beginner"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Beginner</span></span>
+      </p>
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">Session flaws are mistakes in how a site remembers that you are logged in.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Think of it like...</span><p>A festival wristband. If wristbands can be copied, never expire, or get reused, anyone can walk in as you.</p></div>
+          <div class="simple-card example"><span class="simple-label">Real-life example</span><p>You log out, but your old login badge still works. Anyone who copied it can still use your account.</p></div>
+          <div class="simple-card impact"><span class="simple-label">What can go wrong</span><p>Attackers can take over accounts without ever knowing the password.</p></div>
+        </div>
+      </aside>
+
+      <section class="section">
+        <h2>How the Attack Happens</h2>
+        <ol class="flow">
+          <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Gets hold of a login badge, called a session token.</span></li>
+          <li class="flow-step who-app"><span class="flow-who">2. Badge</span><span class="flow-what">Stays valid, even after the real user logs out.</span></li>
+          <li class="flow-step who-app"><span class="flow-who">3. Website</span><span class="flow-what">Accepts the badge without checking it is still valid.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">4. Result</span><span class="flow-what">The attacker acts as the real user.</span></li>
+        </ol>
+      </section>
+
+      <div class="quick-ref">
+        <div class="quick-ref-title"><svg class="icon"><use href="#icon-key"></use></svg> Remember These 4 Things</div>
+        <ul><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Guessable tokens, reused IDs, and logout bugs are all session flaws.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>A session ID is only safe if it is made with strong randomness, not a counter or timestamp.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Logout must kill the session on the server, not just remove the cookie in your browser.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Session cookies need <code>HttpOnly</code>, <code>Secure</code>, and a safe <code>SameSite</code> setting.</span></li></ul>
+      </div>
+
+
+      <section class="section">
+        <h2>Explanation</h2>
+        <p>
+          A session token is what separates "just visiting" from "fully logged in" on most sites. If
+          it can be guessed, stolen, reused, or if it lives on too long, an attacker can act as the
+          victim. They never need the real password. This bug is different from a login bug. The
+          login step itself may work fine. The problem shows up later, in how the "already logged in"
+          token gets handled.
+        </p>
+      </section>
+        <div class="callout warning">
+          <svg class="icon"><use href="#icon-warning"></use></svg>
+          <div class="callout-body"><span class="callout-title">Session fixation needs a pre-login step</span><p>To test this bug, grab a session ID before you log in. Then log in, and check if that same ID still works. If the site never swaps the ID after login, an attacker who planted that ID early can use the victim's session later.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>How It Works</h2>
+        <ul>
+          <li><strong>Session fixation</strong> &mdash; the site accepts a session ID set before login, say through a link or a pre-set cookie. It keeps using that same ID after login, instead of handing out a fresh one. An attacker can plant a known ID on the victim, then use that same ID once the victim logs in.</li>
+          <li><strong>Predictable session tokens</strong> &mdash; tokens built from counting numbers, timestamps, or a weak random generator can be guessed.</li>
+          <li><strong>Missing HttpOnly flag</strong> &mdash; without <code>HttpOnly</code>, any script on the page, including one planted by XSS, can read the cookie and steal the token.</li>
+          <li><strong>Missing Secure flag</strong> &mdash; without <code>Secure</code>, the cookie can travel over plain, unencrypted HTTP. That exposes it on shared Wi-Fi, a bad proxy, or other network tricks.</li>
+          <li><strong>Session not invalidated on logout</strong> &mdash; "logout" only clears your own cookie, while the session stays valid on the server. A stolen token keeps working even after the real user logs out.</li>
+          <li><strong>Session timeout issues</strong> &mdash; with no idle timeout or hard limit, a stolen or forgotten session stays valid forever. Sessions should also reset after a password change or role upgrade, but often do not.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Step-by-Step: How To Test For It</h2>
+        <ol class="workflow-steps">
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Test logout invalidation</span>
+              <p>Log in, grab the session cookie, log out, then resend that OLD cookie in Repeater. If it still works, the server never killed the session. It only cleared the cookie on your end.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check the cookie's safety flags</span>
+              <p>Look at <code>Set-Cookie</code> for <code>HttpOnly</code>, <code>Secure</code>, and <code>SameSite</code>. Note which ones are missing. Each missing flag opens a different attack: theft via a script, interception over plain HTTP, or cross-site sending.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check for session fixation</span>
+              <p>Set a cookie value yourself before logging in. Then log in. If the server keeps using that same ID, it is vulnerable. You already know the ID that just became a real login.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check session lifetime and idle timeout</span>
+              <p>Does a session from hours or days ago still work? No idle timeout, and no hard limit, means a stolen or forgotten session stays valid forever.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check what happens with two logins at once</span>
+              <p>Log in from a second device. Does it quietly kill the first session, or do both run forever side by side? Either answer can be fine. The app should have chosen this on purpose.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section">
+        <h2>Example Payloads</h2>
+        <div class="code-block">
+          <div class="code-block-header"><span>Session fixation probe (attacker-chosen session ID in URL)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>&lt;TARGET_URL&gt;/login?PHPSESSID=&lt;ATTACKER_CHOSEN_SESSION_ID&gt;</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>Checking whether the session ID rotates after login</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code># 1. Load the login page unauthenticated, note the Set-Cookie session value.
+curl -i -c cookies_before.txt &lt;TARGET_URL&gt;/login
+# 2. Submit valid credentials using that same cookie jar.
+curl -i -b cookies_before.txt -c cookies_after.txt -X POST &lt;TARGET_URL&gt;/login \
+  -d 'username=&lt;USER&gt;&password=&lt;PASS&gt;'
+# 3. Diff cookies_before.txt vs cookies_after.txt — if the session ID is
+#    identical, the app is vulnerable to session fixation.
+diff cookies_before.txt cookies_after.txt</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>Cookie attribute audit (curl -I against target)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>curl -sI &lt;TARGET_URL&gt;/login | grep -i 'set-cookie'
+# Look for: HttpOnly, Secure, SameSite on every session-identifying cookie.</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>Post-logout session reuse test</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code># Capture the session cookie BEFORE logging out, then replay it AFTER
+# clicking logout — a properly invalidated session should now return 401/403.
+curl -i -b 'session=&lt;CAPTURED_SESSION_VALUE&gt;' &lt;TARGET_URL&gt;/api/account/profile</code></pre>
+        </div>
+
+        <p>See the <a href="../../workspace.html">Workspace</a> generator for a target-filled recon plan.</p>
+      </section>
+
+      <section class="section">
+        <h2>Burp Suite Walkthrough: Session Fixation via a Pre-Set Cookie</h2>
+        <p>An attacker plants a known session ID on the victim before they ever log in, through a crafted link. If the site keeps using that same ID after login, the attacker is now logged in as the victim too:</p>
+        <div class="burp-walkthrough">
+          <div>
+            <div class="burp-panel-header is-request"><svg class="icon"><use href="#icon-request"></use></svg> Request #1: attacker-crafted, sent before login</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>GET /login HTTP/1.1
+Host: app.example.com
+Cookie: session_id=abc123</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">Cookie: session_id=abc123</span><span class="bwhat">The attacker chose this value and planted it on the victim's browser earlier, say through a crafted link. The victim has not logged in yet. Only the attacker knows this ID so far.</span></li>
+            </ul>
+          </div>
+          <div>
+            <div class="burp-panel-header is-response"><svg class="icon"><use href="#icon-response"></use></svg> Request #2: the victim logs in, same cookie</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request / response</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>POST /login HTTP/1.1
+Host: app.example.com
+Content-Type: application/x-www-form-urlencoded
+Cookie: session_id=abc123
+
+username=victim&amp;password=correcthorsebattery
+
+HTTP/1.1 200 OK
+Set-Cookie: session_id=abc123
+Content-Type: application/json
+
+{"status":"logged_in"}</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">Set-Cookie: session_id=abc123 (unchanged)</span><span class="bwhat">This is the bug. The server had a chance to hand out a brand-new ID now that the victim is logged in. It did not. It kept the exact ID planted before login.</span></li>
+              <li><span class="bkey">same ID before and after login</span><span class="bwhat">The attacker already knows <code>abc123</code>. So they can send that same cookie and be treated as the fully logged-in victim. No password needed. A fresh ID at login would have made the planted value useless.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Different On Different Tech Stacks</h2>
+        <div class="stack-grid">
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> PHP</div>
+            <p><code>session_regenerate_id(true)</code> must be called by hand, right after a successful login. PHP never does this for you. It is an easy step to forget, especially in older code.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Node.js / Express</div>
+            <p>The matching call is <code>req.session.regenerate()</code>, run right after login succeeds. The same mistake can happen here too. It is a manual step, not something the session tool does for you.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Java</div>
+            <p>Tomcat and Spring Security usually swap the session ID on login by default. So this bug shows up less often out of the box. A custom session setup that skips the framework's default is the usual cause when it does appear.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Load-balanced apps</div>
+            <p>Sticky sessions, which route a user back to the same server, can hide a shared session-store bug underneath. Everything can look fine in testing while the real session store still has the fixation flaw.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Detection Tips</h2>
+        <table class="detect-table">
+          <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
+          <tbody>
+            <tr><td>Rotation check</td><td>Does the session ID change right after login, and again after a password change or role upgrade?</td></tr>
+            <tr><td>Cookie flags</td><td>Check <code>Set-Cookie</code> for <code>HttpOnly</code>, <code>Secure</code>, and <code>SameSite</code> on every session cookie. Any missing flag is a finding.</td></tr>
+            <tr><td>Token entropy</td><td>Collect several session tokens. Check for counting patterns, timestamps, or weak randomness. Burp Sequencer is built for exactly this.</td></tr>
+            <tr><td>Logout behavior</td><td>Capture a valid token, log out, then replay that token. It should be rejected, not just removed on your end.</td></tr>
+            <tr><td>Timeout behavior</td><td>Leave a session idle and time how long it stays valid. Confirm a hard maximum lifetime exists no matter the activity.</td></tr>
+            <tr><td>Automated</td><td>Burp Sequencer checks token randomness. OWASP ZAP has session management tests too.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="section">
+        <h2>Common WAF/Filter Bypasses</h2>
+        <ul>
+          <li>Firewalls usually do not matter here. These are server-side session bugs, not something you can filter out of a payload.</li>
+          <li><strong>Proxy or cache header tricks</strong> &mdash; a misconfigured shared cache that stores a reply containing <code>Set-Cookie</code> can leak one user's token to another user who requests the same cached page.</li>
+          <li><strong>Subdomain cookie scope</strong> &mdash; a cookie scoped too broadly, like <code>Domain=.example.com</code>, can be read or set by a less-trusted subdomain. An attacker who controls that subdomain can then fix or steal the session.</li>
+        </ul>
+      </section>
+        <div class="callout tip">
+          <svg class="icon"><use href="#icon-tip"></use></svg>
+          <div class="callout-body"><span class="callout-title">Test logout from a second device/tab</span><p>Log in from two browser windows. Log out from one. If the session token from the other window still works, logout never killed the session on the server. It only cleared your local cookie.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>Remediation Guidance</h2>
+        <ul>
+          <li>Always hand out a fresh session ID at login, and on any role change. Never keep a pre-login ID alive afterward.</li>
+          <li>Build session tokens with a strong random generator, with enough length to resist guessing.</li>
+          <li>Set <code>HttpOnly</code>, <code>Secure</code>, and a safe <code>SameSite</code> value on every session cookie.</li>
+          <li>Kill the session on the server at logout, not just the cookie in the browser. Do the same after a password change.</li>
+          <li>Use both an idle timeout and a hard session lifetime. Ask for a fresh login before very sensitive actions.</li>
+          <li>Keep cookies scoped as narrow as possible. Avoid a wildcard <code>Domain</code> unless you truly need it.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Reference Links</h2>
+        <ul class="ref-list">
+          <li><a href="https://owasp.org/www-community/attacks/Session_fixation" target="_blank" rel="noopener">OWASP — Session Fixation</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://portswigger.net/web-security/authentication/session-management" target="_blank" rel="noopener">PortSwigger — Session Management</a><span class="ref-source">PortSwigger</span></li>
+          <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2010-3332" target="_blank" rel="noopener">CVE-2010-3332 — ASP.NET padding oracle: attackers could decrypt and forge ViewState and auth cookies</a><span class="ref-source">NVD</span></li>
+        </ul>
+      </section>
+      <section class="related-pages">
+        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="csrf.html"><span>Cross-Site Request Forgery (CSRF)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="auth-bypass.html"><span>Authentication Bypass</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../api/jwt.html"><span>JWT Attacks</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+      </section>
+
+      <div class="mark-understood" data-page-id="session-flaws">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I've read this and understand how to test for session management flaws.</label>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>

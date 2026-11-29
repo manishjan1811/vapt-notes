@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>REST API Flaws — VAPT_Notes</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content">
+      <h1>REST API Flaws <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">API Security</span>
+        Last updated: 2026-10-02
+        <span class="meta-badges"><span class="badge sev-high"><svg class="icon"><use href="#icon-warning"></use></svg><span class="badge-label">Severity:</span> High</span><span class="badge diff-beginner"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Beginner</span></span>
+      </p>
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">REST API flaws are mistakes in how an app's back end checks who may do what.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Think of it like...</span><p>A building where every front door checks your badge, but the service entrance does not.</p></div>
+          <div class="simple-card example"><span class="simple-label">Real-life example</span><p>A profile update accepts "bio". The attacker also adds "role: admin", and the server saves it. Now they are an admin.</p></div>
+          <div class="simple-card impact"><span class="simple-label">What can go wrong</span><p>Attackers can read other people's data, do admin actions, or give themselves more power.</p></div>
+        </div>
+      </aside>
+
+      <section class="section">
+        <h2>How the Attack Happens</h2>
+        <ol class="flow">
+          <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Finds an API address the app uses.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">2. Attacker</span><span class="flow-what">Changes the request: another ID, method, or extra field.</span></li>
+          <li class="flow-step who-app"><span class="flow-who">3. Website</span><span class="flow-what">Does not check the change.</span></li>
+          <li class="flow-step who-safe"><span class="flow-who">4. Result</span><span class="flow-what">Attacker sees or changes things they should not.</span></li>
+        </ol>
+      </section>
+
+      <div class="quick-ref">
+        <div class="quick-ref-title"><svg class="icon"><use href="#icon-key"></use></svg> Remember These 4 Things</div>
+        <ul><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Most API bugs come down to weak checks on who can access what.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>A mobile app's hidden API is often tested less than its website.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Sending extra fields, like <code>role</code>, can grant powers the UI never showed.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Old API versions, like <code>/v1/</code>, often keep weaker checks alive.</span></li></ul>
+      </div>
+
+
+      <section class="section">
+        <h2>Explanation</h2>
+        <p>
+          REST APIs tend to repeat the same few mistakes. This happens no
+          matter what language or framework built them. The weak spots look
+          the same everywhere: data sent as JSON, IDs in the address, and
+          several API versions running side by side.
+        </p>
+        <p>The common bug types are:</p>
+        <ul>
+          <li>Checks on which user can see which object are missing or broken</li>
+          <li>Checks on which user can call which function are missing or broken</li>
+          <li>Too much data gets sent back, or too many fields can be changed</li>
+          <li>There is no limit on how many requests someone can send</li>
+          <li>Old or hidden endpoints stay reachable and unprotected</li>
+        </ul>
+      </section>
+        <div class="callout key-takeaway">
+          <svg class="icon"><use href="#icon-key"></use></svg>
+          <div class="callout-body"><span class="callout-title">Test both kinds of access bugs</span><p>One bug type, called BOLA, asks: can user A open user B's data? Another, called BFLA, asks: can a normal user call an admin-only function? Test both. Passing one check tells you nothing about the other. Both show up often in real tests.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>How It Works</h2>
+        <ul>
+          <li><strong>Too much data, or too many editable fields</strong> — an endpoint sends back a whole internal object, including fields like <code>role</code> or <code>isAdmin</code>. Or it saves a whole JSON body straight into the database, letting a user set fields they should never touch.</li>
+          <li><strong>BOLA (broken checks on objects)</strong> — the same bug as <a href="../web/idor.html">IDOR</a>. Swapping an ID in the address returns or changes someone else's data.</li>
+          <li><strong>BFLA (broken checks on functions)</strong> — the object check may be fine, but the API never checks if you are allowed to call a function at all. A normal user can call an admin-only address, because only the screen, not the server, hid the button.</li>
+          <li><strong>No rate limit</strong> — nothing stops an attacker from sending thousands of login tries, scraping, or hammering a costly endpoint.</li>
+          <li><strong>Wrong HTTP methods allowed</strong> — an endpoint meant to only read data (GET) may quietly also accept PUT, PATCH, or DELETE.</li>
+          <li><strong>Old or hidden endpoints</strong> — an old <code>/v1</code> endpoint stays reachable, with weaker checks, after <code>/v2</code> ships. Or a debug route goes live by accident.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Step-by-Step: How To Test For It</h2>
+        <ol class="workflow-steps">
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Get the full endpoint list</span>
+              <p>Click through the whole app first to build Burp's Site map. Then check for a <code>/swagger.json</code>, <code>/openapi.json</code>, or <code>/api-docs</code> path. Any of these gives you a full map of the API right away.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Test every method, not just the one the app uses</span>
+              <p>If <code>GET /users/5</code> is protected, is <code>DELETE /users/5</code> checked the same way? The app using only one method tells you nothing about the others.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Test BOLA and BFLA as two separate checks</span>
+              <p>BOLA is the API version of IDOR. Can you reach someone <em>else's</em> data? BFLA is different. Can a normal user call an admin-only address just by guessing its URL? They look alike but are different bugs. Passing one tells you nothing about the other.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check for unsafe extra fields</span>
+              <p>Send a <code>PATCH /users/me</code> request. Add fields you should not control, like <code>role</code> or <code>account_balance</code>. Does the server save them just because they were in the body?</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check rate limits on sensitive endpoints</span>
+              <p>Focus on login, OTP codes, password reset, and anything that costs real money per call. These are where a missing rate limit actually matters.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section">
+        <h2>Example Payloads</h2>
+        <div class="code-block">
+          <div class="code-block-header"><span>Mass assignment probe (adding an unexpected field)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>curl -X PATCH &lt;TARGET_URL&gt;/api/users/me -H 'Content-Type: application/json' \
+  -H 'Authorization: Bearer &lt;TOKEN&gt;' \
+  -d '{"name":"test","role":"admin","isAdmin":true}'</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>BOLA probe — swapping an object ID in the path</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>curl -H 'Authorization: Bearer &lt;LOW_PRIV_TOKEN&gt;' \
+  &lt;TARGET_URL&gt;/api/v1/invoices/&lt;OTHER_USER_INVOICE_ID&gt;</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>BFLA probe — calling an admin function with a normal user token</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>curl -X POST -H 'Authorization: Bearer &lt;LOW_PRIV_TOKEN&gt;' \
+  &lt;TARGET_URL&gt;/api/v1/admin/users/&lt;ANY_ID&gt;/promote</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>Verb fuzzing on a GET-documented endpoint</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>for m in GET POST PUT PATCH DELETE OPTIONS; do
+  echo "== $m =="; curl -s -o /dev/null -w '%{http_code}\n' -X $m &lt;TARGET_URL&gt;/api/v1/users/&lt;ID&gt;
+done</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>Shadow/legacy version discovery</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>ffuf -u &lt;TARGET_URL&gt;/api/FUZZ/users/me -w /usr/share/wordlists/&lt;WORDLIST&gt;.txt \
+  -mc 200,401,403 -o ffuf_api_versions.json
+# Common values to seed a small wordlist: v1 v2 v3 beta internal staging admin</code></pre>
+        </div>
+
+        <p>See the <a href="../../workspace.html">Workspace</a> generator for a target-filled recon/enumeration plan.</p>
+      </section>
+
+      <section class="section">
+        <h2>Burp Suite Walkthrough: Mass Assignment on a Profile Update</h2>
+        <p>This profile-update endpoint saves the entire JSON body straight to the user record. The attacker just adds an extra field next to a normal one.</p>
+        <div class="burp-walkthrough">
+          <div>
+            <div class="burp-panel-header is-request"><svg class="icon"><use href="#icon-request"></use></svg> Request — PATCH with an unexpected <code>role</code> field added</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>PATCH /api/users/me HTTP/1.1
+Host: api.example.com
+Content-Type: application/json
+Authorization: Bearer usr_1002_token
+Content-Length: 46
+
+{"bio":"hello world","role":"admin"}</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">bio field</span><span class="bwhat">A completely normal field. This is exactly what the profile-edit form sends anyway. It acts as cover for the field next to it.</span></li>
+              <li><span class="bkey">role field</span><span class="bwhat">This field never shows in the app, and a user should never be able to set it. This is the real attack. Everything else in the request is just cover.</span></li>
+            </ul>
+          </div>
+          <div>
+            <div class="burp-panel-header is-response"><svg class="icon"><use href="#icon-response"></use></svg> Response, then a follow-up request confirming it stuck</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw response</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"id":"usr_1002","bio":"hello world","role":"admin"}</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">"role":"admin"</span><span class="bwhat">The server sends the field straight back. That is a strong sign it was really saved, not just echoed. A fresh <code>GET /api/users/me</code> request confirms the account's role is now really <code>admin</code>.</span></li>
+              <li><span class="bkey">the root cause</span><span class="bwhat">The field <code>role</code> should never be settable by the client at all. A permission check alone is not enough. The server needs a clear list of fields it will accept, like <code>bio</code>, and reject everything else.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Different On Different Tech Stacks</h2>
+        <div class="stack-grid">
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Framework-agnostic by design</div>
+            <p>This is a design problem, not a language bug. Any stack can get it wrong, and any stack can get it right. What differs is how easy each framework makes it to slip up by accident.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Ruby on Rails</div>
+            <p><code>strong_params</code> exists to stop this exact bug. But it is a per-page allowed list you must set up correctly yourself. A <code>permit(:bio, :role)</code> call that includes a field it should not brings the bug right back.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Spring (Java)</div>
+            <p>Linking <code>@RequestBody</code> straight to a database entity means every column, including <code>role</code>, becomes settable by default. A separate request object, holding only the fields a client should write, avoids this bug completely.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Django REST Framework</div>
+            <p>A <code>ModelSerializer</code> makes every field writable by default, unless it is listed under <code>read_only_fields</code>. Tools that auto-build this logic make "accept every field" the easy path. That is why this bug stays so common.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Detection Tips</h2>
+        <table class="detect-table">
+          <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
+          <tbody>
+            <tr><td>Response field diffing</td><td>Compare the full raw JSON reply to what the screen actually shows. Extra fields, like internal flags or other users' data, mean too much is exposed.</td></tr>
+            <tr><td>Field injection</td><td>Add likely but undocumented fields, like <code>role</code>, <code>isAdmin</code>, <code>balance</code>, or <code>verified</code>, to write requests. See if any get saved.</td></tr>
+            <tr><td>Cross-account replay</td><td>Replay a low-access account's requests against another account's IDs. Also replay normal requests against admin-only paths.</td></tr>
+            <tr><td>Verb sweep</td><td>Try every HTTP method against every endpoint you find, not just the one shown in the app.</td></tr>
+            <tr><td>Version/inventory sweep</td><td>Check for <code>/v1</code>, <code>/v2</code>, <code>/internal</code>, or <code>/beta</code> prefixes. Check Swagger, OpenAPI, or GraphQL introspection for routes nobody documented.</td></tr>
+            <tr><td>Automated</td><td>Use Burp Suite's API scan with an imported OpenAPI file, <code>kiterunner</code> for route discovery, or OWASP ZAP's API scan.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="section">
+        <h2>Common WAF/Filter Bypasses</h2>
+        <ul>
+          <li><strong>HTTP method tunneling</strong> — headers like <code>X-HTTP-Method-Override</code>, or a <code>_method</code> parameter, can smuggle a blocked method, like DELETE, inside an allowed one, like POST.</li>
+          <li><strong>Content-type confusion</strong> — sending JSON with <code>Content-Type: text/plain</code>, or form data where JSON is expected, can dodge checks that only look at one content type.</li>
+          <li><strong>Path formatting tricks</strong> — trailing slashes, double slashes, or case changes can make a gateway's rule miss, while the real server still answers.</li>
+          <li><strong>Version pivoting</strong> — a safety check added to <code>/v2</code> never gets copied to the still-reachable <code>/v1</code>.</li>
+        </ul>
+      </section>
+        <div class="callout tip">
+          <svg class="icon"><use href="#icon-tip"></use></svg>
+          <div class="callout-body"><span class="callout-title">Compare the mobile app's API calls to the website's</span><p>Catch traffic from the mobile app with a proxy. Compare its endpoints and fields to the website's. Mobile-only endpoints often have weaker or missing checks. They get far less manual testing.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>Remediation Guidance</h2>
+        <ul>
+          <li>Pick which fields are allowed in, instead of trying to block bad ones out. Reject any field you did not expect.</li>
+          <li>Build a specific reply for each endpoint. Never return the full internal object or rely on the screen to hide sensitive fields.</li>
+          <li>Check permissions the same way for every endpoint, method, and API version, in one shared place.</li>
+          <li>Limit requests per logged-in user, not just per IP address, at the API gateway.</li>
+          <li>Keep an accurate list of all API routes. Fully remove old versions and debug routes before going live, not just hide them.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Reference Links</h2>
+        <ul class="ref-list">
+          <li><a href="https://owasp.org/www-project-api-security/" target="_blank" rel="noopener">OWASP API Security Top 10</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://portswigger.net/web-security/api-testing" target="_blank" rel="noopener">PortSwigger — API Testing Academy</a><span class="ref-source">PortSwigger</span></li>
+          <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2021-22205" target="_blank" rel="noopener">CVE-2021-22205 — GitLab API-reachable image processing RCE, example of an under-protected API endpoint</a><span class="ref-source">NVD</span></li>
+        </ul>
+      </section>
+      <section class="related-pages">
+        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="../web/idor.html"><span>Insecure Direct Object Reference (IDOR)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="jwt.html"><span>JWT Attacks</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="graphql.html"><span>GraphQL Vulnerabilities</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+      </section>
+
+      <div class="mark-understood" data-page-id="rest-api-flaws">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I've read this and understand how to test for REST API flaws.</label>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>

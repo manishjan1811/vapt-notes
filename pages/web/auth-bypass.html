@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>Authentication Bypass — VAPT_Notes</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content">
+      <h1>Authentication Bypass <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">Web App Vulns</span>
+        Last updated: 2026-11-29
+        <span class="meta-badges"><span class="badge sev-critical"><svg class="icon"><use href="#icon-danger"></use></svg><span class="badge-label">Severity:</span> Critical</span><span class="badge diff-intermediate"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Intermediate</span></span>
+      </p>
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">Authentication bypass means getting into an account or page without proving who you are.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Think of it like...</span><p>A guard checks tickets at the front door, but the side door is left open.</p></div>
+          <div class="simple-card example"><span class="simple-label">Real-life example</span><p>A site asks for a password, then a code. The page after the password step already lets you in. So the code step gets skipped.</p></div>
+          <div class="simple-card impact"><span class="simple-label">What can go wrong</span><p>Attackers can enter any account, even admin ones, without the password.</p></div>
+        </div>
+      </aside>
+
+      <section class="section">
+        <h2>How the Attack Happens</h2>
+        <ol class="flow">
+          <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Finds a login step that can be skipped.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">2. Attacker</span><span class="flow-what">Goes straight to the page behind that step.</span></li>
+          <li class="flow-step who-app"><span class="flow-who">3. Website</span><span class="flow-what">Forgets to check they ever logged in.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">4. Result</span><span class="flow-what">The attacker is now inside, with full access.</span></li>
+        </ol>
+      </section>
+
+      <div class="quick-ref">
+        <div class="quick-ref-title"><svg class="icon"><use href="#icon-key"></use></svg> Remember These 4 Things</div>
+        <ul><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Auth bypass means getting in without the right password or proof.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Common causes: skipped checks, swapped roles, fake tokens, and broken reset links.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>A check only in the screen's design, like a hidden button, is not real security.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>One bug in a shared login check can break every page that uses it.</span></li></ul>
+      </div>
+
+
+      <section class="section">
+        <h2>Explanation</h2>
+        <p>
+          Authentication bypass covers any flaw that lets an attacker reach a logged-in page, or act
+          as another user, without the right proof. This is different from guessing a password over
+          and over. A bypass instead abuses a mistake in how the site is built. That could be
+          trusting a check that only runs in your browser, a confusing piece of input, a faked
+          token, or a weak password-reset step.
+        </p>
+      </section>
+        <div class="callout danger">
+          <svg class="icon"><use href="#icon-danger"></use></svg>
+          <div class="callout-body"><span class="callout-title">Check every auth-adjacent endpoint, not just /login</span><p>These bugs often hide in password reset, "remember me", single sign-on, and account recovery. They hide less often in the login form itself. List every page that can create a logged-in session. Test each one on its own.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>How It Works</h2>
+        <ul>
+          <li><strong>SQLi-based auth bypass</strong> &mdash; the login query glues in your text directly. A tricky username comments out the password check entirely.</li>
+          <li><strong>JWT alg:none</strong> &mdash; a JWT is a signed login token. If the server trusts the token's own type label and accepts <code>"alg":"none"</code>, an attacker can submit an unsigned token with any claim they like, such as <code>"role":"admin"</code>. The server then accepts it as real.</li>
+          <li><strong>Default or weak logins</strong> &mdash; admin panels, database tools, or device dashboards left on factory logins like <code>admin:admin</code> or <code>admin:password</code>.</li>
+          <li><strong>Password reset token flaws</strong> &mdash; a reset link that is easy to guess (counting numbers, time-based, or weak randomness). Or a link that still works after it was already used. Or a reset step that trusts a <code>user_id</code> you typed, instead of trusting only the secret token.</li>
+          <li><strong>OAuth misconfigured redirect_uri</strong> &mdash; the login server loosely checks where it sends you back after login. If it only checks the start of that address, an attacker can register a look-alike address and steal the login code meant for the victim.</li>
+          <li><strong>Brute-force or rate-limit gaps</strong> &mdash; some sites only limit tries by IP address, not by account. An attacker can then try thousands of passwords without being stopped.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Step-by-Step: How To Test For It</h2>
+        <ol class="workflow-steps">
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Map every login-related step</span>
+              <p>List login, password reset, the code/OTP step, "remember me", and any single sign-on step. Each one is a separate place the bug can hide, not just the main login form.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Try going straight to a protected page</span>
+              <p>Request a protected page or API directly, without ever logging in. Some sites only hide the menu link. They forget to guard the page itself.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Test the password-reset flow for logic flaws</span>
+              <p>Try changing the <code>user_id</code> or <code>email</code> value in the reset-confirm request. Can you reset someone else's password this way? The identity should come only from the secret token, never from a value you typed.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">For two-step logins, test what works after step one</span>
+              <p>Submit the correct password (step one). Then try reaching the "logged in" page before you ever submit the code (step two). Look for a cookie that was handed out too early.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check for tampering in tokens or session data</span>
+              <p>Look at any value sent in a request, like <code>role=user</code> changed to <code>role=admin</code>, or <code>is_admin=false</code> changed to <code>true</code>. Does the server actually re-check this, or just trust what you sent?</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section">
+        <h2>Example Payloads</h2>
+        <div class="code-block">
+          <div class="code-block-header"><span>SQLi-based login bypass</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>username: admin'-- -
+password: anything</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>JWT alg:none forged token (header + payload, unsigned)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>{"typ":"JWT","alg":"none"}
+{"sub":"victim-or-admin-id","role":"admin"}
+# Base64url-encode header.payload. and submit with an EMPTY signature segment:
+# eyJ0eXAiOiJKV1QiLCJhbGciOiJub25lIn0.eyJzdWIiOiJhZG1pbiIsInJvbGUiOiJhZG1pbiJ9.</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>Default credential probe list</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>admin:admin
+admin:password
+admin:changeme
+root:root
+administrator:admin123</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>Password reset — trusting client-supplied identity</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>POST /api/password-reset/confirm HTTP/1.1
+Host: &lt;TARGET_HOST&gt;
+Content-Type: application/json
+
+{"token":"&lt;VALID_TOKEN_FOR_YOUR_OWN_ACCOUNT&gt;","user_id":"&lt;VICTIM_ID&gt;","new_password":"P@ssw0rd!"}</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>OAuth redirect_uri bypass probe (prefix / open subdomain)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>&lt;TARGET_URL&gt;/oauth/authorize?response_type=code&client_id=&lt;CLIENT_ID&gt;&redirect_uri=https://&lt;TARGET_HOST&gt;.attacker-controlled.example/callback&state=x</code></pre>
+        </div>
+
+        <p>See the <a href="../../workspace.html">Workspace</a> generator for a target-filled recon plan.</p>
+      </section>
+
+      <section class="section">
+        <h2>Burp Suite Walkthrough: A Session Cookie Issued Before OTP Verification</h2>
+        <p>This two-step login hands out a full session cookie after step one (password). It does this before step two (the code) is ever checked:</p>
+        <div class="burp-walkthrough">
+          <div>
+            <div class="burp-panel-header is-request"><svg class="icon"><use href="#icon-request"></use></svg> Request #1: correct password, code not sent yet</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request / response</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>POST /login HTTP/1.1
+Host: app.example.com
+Content-Type: application/x-www-form-urlencoded
+
+username=victim&amp;password=correcthorsebattery
+
+HTTP/1.1 200 OK
+Set-Cookie: session_id=fullyvalidsessiontoken
+Content-Type: application/json
+
+{"status":"otp_required"}</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">Set-Cookie: session_id=...</span><span class="bwhat">This is the root cause, sitting right in step one's reply. The server already built a fully working session. It did this before the user proved they also hold the second code.</span></li>
+              <li><span class="bkey">"status":"otp_required"</span><span class="bwhat">The screen will show a code prompt next. It looks like nothing works until you enter it. But that is only a screen-level gate. The cookie already works, no matter what the screen shows next.</span></li>
+            </ul>
+          </div>
+          <div>
+            <div class="burp-panel-header is-response"><svg class="icon"><use href="#icon-response"></use></svg> Request #2: skip the code screen entirely</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request / response</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>GET /dashboard HTTP/1.1
+Host: app.example.com
+Cookie: session_id=fullyvalidsessiontoken
+
+HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+
+&lt;div class="dashboard"&gt;Welcome back, victim&lt;/div&gt;</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">200 OK on /dashboard</span><span class="bwhat">Going straight from request #1's cookie to a protected page works. No code was ever sent. The second check only existed in the screen design. The server never actually enforced it.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Different On Different Tech Stacks</h2>
+        <div class="stack-grid">
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Node.js / Express</div>
+            <p>The code builds the session right after the password check passes. It should wait until the full two-step check finishes. The code that creates <code>req.session</code> and the code that checks the OTP end up in the wrong order.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Spring Security</div>
+            <p>A wrong order in the filter chain can expose a page before the login filter ever runs. The page technically sits behind "security". But a misordered chain lets requests reach it first anyway.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> WordPress</div>
+            <p>Plugins that add custom two-factor checks are usually bolted on after WordPress core already logs the user in. This is the same root cause as the Node/Express case. It is just built as a plugin hook instead.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Mobile apps</div>
+            <p>A flag stored only on the phone, saying "logged in", with no real server check, is the mobile version of this bug. The app's own screen trusts a local flag. It never asks the server if login truly finished.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Detection Tips</h2>
+        <table class="detect-table">
+          <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
+          <tbody>
+            <tr><td>Forced browsing</td><td>Go straight to known post-login pages while logged out. Does the app re-check login on the server, or only redirect on the screen?</td></tr>
+            <tr><td>Login logic probing</td><td>Submit a single quote, SQL comment marks, or true/false payloads in the username field. Watch for any change in behavior.</td></tr>
+            <tr><td>JWT inspection</td><td>Decode the JWT header's <code>alg</code> value. Test if the server still accepts the token after you set <code>alg:none</code> and strip the signature.</td></tr>
+            <tr><td>Reset flow walkthrough</td><td>Request a reset for your own account. Check the token's shape and randomness. See if it can be reused, or if identity comes from an untrusted field.</td></tr>
+            <tr><td>redirect_uri fuzzing</td><td>Try other subdomains, extra path text, and open-redirect chaining on the OAuth <code>redirect_uri</code> value.</td></tr>
+            <tr><td>Automated</td><td>Use <code>jwt_tool</code>, Burp Suite Intruder for password lists and rate-limit testing, or sqlmap against the login page.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="section">
+        <h2>Common WAF/Filter Bypasses</h2>
+        <ul>
+          <li><strong>Header-based bypass tricks</strong> &mdash; spoof <code>X-Original-URL</code>, <code>X-Rewrite-URL</code>, or <code>X-Forwarded-For</code> to fool a proxy or IP check that the backend blindly trusts.</li>
+          <li><strong>Case or spacing tricks on alg</strong> &mdash; try <code>"alg":"None"</code>, or <code>"none "</code> with a trailing space, to slip past a strict block on the exact word "none".</li>
+          <li><strong>Rate-limit evasion</strong> &mdash; rotate <code>X-Forwarded-For</code>, use many IP addresses, or race requests to beat a simple per-request counter.</li>
+          <li><strong>Verb or path tricks</strong> &mdash; add <code>;.json</code>, extra slashes, or different casing to an admin path. This can slip past a proxy rule that does not match the app's own routing.</li>
+        </ul>
+      </section>
+        <div class="callout tip">
+          <svg class="icon"><use href="#icon-tip"></use></svg>
+          <div class="callout-body"><span class="callout-title">Try force-browsing before anything fancy</span><p>Before trying JWT tricks or logic flaws, just request a protected link with no cookie or token at all. Many auth-bypass bugs are simply a missing check on one route. The app's shared login check never covered it.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>Remediation Guidance</h2>
+        <ul>
+          <li>Always use parameterized queries for login checks. Never glue a password into SQL text.</li>
+          <li>Set the allowed JWT algorithm yourself on the server. Never trust the token's own type label.</li>
+          <li>Remove default logins before launch. Force strong, unique passwords on every admin or service account.</li>
+          <li>Build password reset tokens with a strong random generator. Tie each one to one user on the server. Never trust a user ID typed in the same request. Expire tokens fast, and kill them after first use.</li>
+          <li>Check OAuth <code>redirect_uri</code> against an exact list of allowed addresses, not just a partial match.</li>
+          <li>Check permissions on the server for every request. Never rely on a hidden button or link as your only defense.</li>
+          <li>Limit login attempts per account, not just per IP address. Alert on repeated failed logins. Add two-factor checks for sensitive accounts.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Reference Links</h2>
+        <ul class="ref-list">
+          <li><a href="https://owasp.org/www-project-top-ten/" target="_blank" rel="noopener">OWASP Top 10 — Identification and Authentication Failures</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://portswigger.net/web-security/authentication" target="_blank" rel="noopener">PortSwigger — Authentication Academy</a><span class="ref-source">PortSwigger</span></li>
+          <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2022-40684" target="_blank" rel="noopener">CVE-2022-40684 — Fortinet FortiOS/FortiProxy admin login bypass via crafted HTTP requests</a><span class="ref-source">NVD</span></li>
+        </ul>
+      </section>
+      <section class="related-pages">
+        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="../api/jwt.html"><span>JWT Attacks</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="session-flaws.html"><span>Session Management Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="idor.html"><span>Insecure Direct Object Reference (IDOR)</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+      </section>
+
+      <div class="mark-understood" data-page-id="auth-bypass">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I've read this and understand how to test for authentication bypass.</label>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>

@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>Supabase &amp; Firebase Misconfigurations — VAPT_Notes</title>
+<meta name="description" content="How to test Supabase and Firebase apps: missing Row Level Security, open policies, leaked service keys, views and functions that bypass RLS, open storage buckets and Firebase rules." />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content">
+      <h1>Supabase &amp; Firebase Misconfigurations <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">Cloud / Misconfig</span>
+        Last updated: 2026-11-29
+        <span class="meta-badges"><span class="badge sev-critical"><svg class="icon"><use href="#icon-danger"></use></svg><span class="badge-label">Severity:</span> Critical</span><span class="badge diff-beginner"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Beginner</span></span>
+      </p>
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">Supabase and Firebase let a website talk to its database straight from the browser. That is only safe if the database has rules about who can read and write each row. No rules means anyone can.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Think of it like...</span><p>A shop gives every visitor a key to the stockroom. That is fine only if each shelf has its own lock. Forget the shelf locks, and every visitor can take anything.</p></div>
+          <div class="simple-card example"><span class="simple-label">Real-life example</span><p>An app built fast with an AI builder ships its public key in the JavaScript, which is normal. But the <code>profiles</code> table has no rules. One request downloads every user's phone number.</p></div>
+          <div class="simple-card impact"><span class="simple-label">What can go wrong</span><p>The whole database leaks. Attackers change prices, make themselves admin, delete data or download private files.</p></div>
+        </div>
+      </aside>
+
+      <section class="section">
+        <h2>How the Attack Happens</h2>
+        <ol class="flow">
+          <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Opens the site and finds the project URL and public key in the JavaScript.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">2. Attacker</span><span class="flow-what">Calls the database API directly, skipping the website's screens.</span></li>
+          <li class="flow-step who-app"><span class="flow-who">3. Database</span><span class="flow-what">Has no rule, or a rule that says "allow everyone", for that table.</span></li>
+          <li class="flow-step who-victim"><span class="flow-who">4. Result</span><span class="flow-what">Attacker reads or changes every user's rows.</span></li>
+        </ol>
+      </section>
+
+      <div class="quick-ref">
+        <div class="quick-ref-title"><svg class="icon"><use href="#icon-key"></use></svg> Remember These 4 Things</div>
+        <ul><li><svg class="icon"><use href="#icon-tip"></use></svg><span>The anon or publishable key is meant to be public. The bug is missing or weak rules, not the key itself.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>The <code>service_role</code> or <code>sb_secret_</code> key skips every rule. Finding it in frontend code is critical on its own.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Row Level Security must be ON, with correct policies for reading, adding, changing and deleting.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Views, database functions and storage buckets have their own access rules. Check them too.</span></li></ul>
+      </div>
+
+
+      <section class="section">
+        <h2>Explanation</h2>
+        <p>
+          Supabase is built on PostgreSQL. It turns tables in an exposed schema that are granted to the
+          <code>anon</code> and <code>authenticated</code> roles into a REST API at
+          <code>/rest/v1/</code>, plus login at <code>/auth/v1/</code> and files at <code>/storage/v1/</code>. The
+          browser calls these directly with a public key. Protection comes from Postgres
+          <strong>Row Level Security (RLS)</strong>: policies that decide which rows each user can touch.
+        </p>
+        <p>
+          Firebase works the same way with <strong>Security Rules</strong> for Firestore, the Realtime
+          Database and Cloud Storage. Fast-built and AI-generated apps often skip these rules. In 2025,
+          CVE-2025-48757 (CVSS 9.3) described apps built with Lovable that let unauthenticated users read or
+          write tables because of weak RLS. The vendor disputes it, saying each app owner is responsible
+          for their own rules. Either way, it shows how common the mistake is.
+        </p>
+      </section>
+        <div class="callout key-takeaway">
+          <svg class="icon"><use href="#icon-key"></use></svg>
+          <div class="callout-body"><span class="callout-title">Prove it without dumping data</span><p>You rarely need to download real user data. Ask the API to <em>count</em> rows with <code>Prefer: count=exact</code> and a <code>HEAD</code> request, or fetch one row with only harmless columns. Then prove write access on your own test account's row, never on a real user's.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>How It Works</h2>
+        <ul>
+          <li><strong>RLS turned off</strong> &mdash; a table that <code>anon</code> is granted and that has RLS off can be read and written by anyone holding the public key. Tables created before Supabase's 2026 change got that grant automatically, so older projects are full of them.</li>
+          <li><strong>Policy that allows everyone</strong> &mdash; RLS is on, but a policy says <code>using (true)</code>. It looks protected in the dashboard but is fully open.</li>
+          <li><strong>"Any logged-in user" policies</strong> &mdash; a rule like <code>auth.uid() is not null</code> lets any account in. Sign-up is usually open, so that means anyone.</li>
+          <li><strong>UPDATE without <code>WITH CHECK</code></strong> &mdash; users can edit their own row but change <code>user_id</code> to someone else, or set columns like <code>role</code> or <code>credits</code>.</li>
+          <li><strong>Roles stored in user metadata</strong> &mdash; Supabase docs warn that <code>raw_user_meta_data</code> can be edited by the user. Policies that trust it can be bypassed. Use <code>raw_app_meta_data</code> instead.</li>
+          <li><strong>Views and functions that bypass RLS</strong> &mdash; views run as their owner by default. <code>SECURITY DEFINER</code> functions exposed at <code>/rest/v1/rpc/</code> also run as their owner.</li>
+          <li><strong>Leaked secret key</strong> &mdash; a <code>service_role</code> JWT or <code>sb_secret_</code> key in a JavaScript bundle, mobile app or git history gives full database access.</li>
+          <li><strong>Open storage buckets</strong> &mdash; public buckets, or storage policies that let anyone list or upload files.</li>
+          <li><strong>Firebase rules</strong> &mdash; <code>allow read, write: if true;</code>, or <code>if request.auth != null</code>, which again means "any account".</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Step-by-Step: How To Test For It</h2>
+        <ol class="workflow-steps">
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Find the project and key</span>
+              <p>In DevTools or Burp, search the JavaScript for <code>supabase.co</code>, <code>apikey</code>, <code>sb_publishable_</code>, <code>firebaseio.com</code> or <code>firebaseapp.com</code>. Note the URL and the public key.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check what kind of key it is</span>
+              <p>Older Supabase keys are JWTs. Decode one and read the <code>role</code> claim. <code>anon</code> is normal. <code>service_role</code> in the frontend is an instant critical finding. Newer keys start with <code>sb_publishable_</code> (normal) or <code>sb_secret_</code> (critical if public).</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Collect table and function names</span>
+              <p>Search the JavaScript for <code>.from('</code> and <code>.rpc('</code>. <code>GET /rest/v1/</code> (the OpenAPI schema) now needs a secret key: Supabase stopped accepting the anon key there in 2026, and publishable keys get <code>401</code>. So rely on the JavaScript.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Read test, logged out</span>
+              <p>Request each table with only the public key and <code>limit=1</code>. Rows of real data mean a finding. An empty list <code>[]</code> usually means RLS is on and working.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Two-account test, logged in</span>
+              <p>Sign up two test accounts, A and B. As A, try to read and change B's rows. This is IDOR, done at the database level.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Write test on your own row</span>
+              <p>Try to set <code>role</code>, <code>is_admin</code>, <code>credits</code> or <code>user_id</code> on your own profile. If it sticks, that is privilege escalation.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check functions, storage and auth</span>
+              <p>Call exposed RPC functions, list storage buckets, and see whether sign-up is open and email confirmation is off.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section">
+        <h2>Example Payloads</h2>
+        <div class="code-block">
+          <div class="code-block-header"><span>Read one row with the public key (legacy anon JWT)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>curl '&lt;SUPABASE_URL&gt;/rest/v1/&lt;TABLE&gt;?select=*&amp;limit=1' \
+  -H 'apikey: &lt;ANON_KEY&gt;' \
+  -H 'Authorization: Bearer &lt;ANON_KEY&gt;'
+
+# Newer sb_publishable_ keys are not JWTs: send them only in the apikey header
+curl '&lt;SUPABASE_URL&gt;/rest/v1/&lt;TABLE&gt;?select=*&amp;limit=1' \
+  -H 'apikey: &lt;PUBLISHABLE_KEY&gt;'</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>Count exposed rows without downloading them</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>curl -I '&lt;SUPABASE_URL&gt;/rest/v1/&lt;TABLE&gt;?select=*' \
+  -H 'apikey: &lt;ANON_KEY&gt;' \
+  -H 'Prefer: count=exact'
+# Read the number after the slash in Content-Range, e.g.  Content-Range: 0-999/18240</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>Privilege escalation test on your OWN profile row</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>curl -X PATCH '&lt;SUPABASE_URL&gt;/rest/v1/profiles?id=eq.&lt;YOUR_OWN_USER_ID&gt;' \
+  -H 'apikey: &lt;ANON_KEY&gt;' \
+  -H 'Authorization: Bearer &lt;YOUR_USER_ACCESS_TOKEN&gt;' \
+  -H 'Content-Type: application/json' \
+  -H 'Prefer: return=representation' \
+  -d '{"role":"admin"}'</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>Call an exposed database function and list a storage bucket</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code># Try GET first: PostgREST runs it in a read-only transaction, so a function that writes errors out
+curl '&lt;SUPABASE_URL&gt;/rest/v1/rpc/&lt;FUNCTION_NAME&gt;' -H 'apikey: &lt;ANON_KEY&gt;'
+# POST only to functions you have confirmed are read-only
+
+curl -X POST '&lt;SUPABASE_URL&gt;/storage/v1/object/list/&lt;BUCKET&gt;' \
+  -H 'apikey: &lt;ANON_KEY&gt;' -H 'Authorization: Bearer &lt;ANON_KEY&gt;' \
+  -H 'Content-Type: application/json' -d '{"prefix":"","limit":20}'</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>Firebase probes</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code># Realtime Database: open rules return JSON instead of "Permission denied"
+# (older projects use &lt;PROJECT_ID&gt;.firebaseio.com; databases outside the US use
+#  https://&lt;DB_NAME&gt;.&lt;REGION&gt;.firebasedatabase.app/.json?shallow=true)
+curl 'https://&lt;PROJECT_ID&gt;-default-rtdb.firebaseio.com/.json?shallow=true'
+
+# Firestore: list one collection with the public web API key
+curl 'https://firestore.googleapis.com/v1/projects/&lt;PROJECT_ID&gt;/databases/(default)/documents/&lt;COLLECTION&gt;?pageSize=1&amp;key=&lt;FIREBASE_API_KEY&gt;'
+
+# Cloud Storage: list file names
+curl 'https://firebasestorage.googleapis.com/v0/b/&lt;BUCKET&gt;/o?maxResults=5'</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>Self-audit SQL for developers (run in the Supabase SQL editor)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>-- Tables in public with RLS turned off
+select tablename from pg_tables
+where schemaname = 'public' and rowsecurity = false;
+
+-- Policies that allow everything
+select tablename, policyname, cmd, roles
+from pg_policies
+where schemaname = 'public' and (qual = 'true' or with_check = 'true');
+
+-- SECURITY DEFINER functions (they run as their owner and skip RLS)
+select p.proname from pg_proc p
+join pg_namespace n on n.oid = p.pronamespace
+where n.nspname = 'public' and p.prosecdef;</code></pre>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Burp Suite Walkthrough: Reading Every Profile With the Public Key</h2>
+        <p>The site's JavaScript showed the project URL and a legacy anon key. This request asks the database directly for profile rows, with no login at all.</p>
+        <div class="burp-walkthrough">
+          <div>
+            <div class="burp-panel-header is-request"><svg class="icon"><use href="#icon-request"></use></svg> Request: logged out, public key only</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>GET /rest/v1/profiles?select=full_name,phone&amp;limit=2 HTTP/1.1
+Host: abcdefghijklmnop.supabase.co
+apikey: eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.signature
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.eyJyb2xlIjoiYW5vbiJ9.signature
+Prefer: count=exact</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">apikey: eyJ...eyJyb2xlIjoiYW5vbiJ9...</span><span class="bwhat">The middle part decodes to <code>{"role":"anon"}</code>. This is the normal public key that every visitor's browser already has.</span></li>
+              <li><span class="bkey">no user session</span><span class="bwhat">The Bearer token is the same anon key, not a logged-in user's token. So this request stands for "anyone on the internet".</span></li>
+            </ul>
+          </div>
+          <div>
+            <div class="burp-panel-header is-response"><svg class="icon"><use href="#icon-response"></use></svg> Response: other people's data, plus the total count</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw response</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>HTTP/1.1 206 Partial Content
+Content-Type: application/json
+Content-Range: 0-1/18240
+
+[{"full_name":"Asha R.","phone":"+91-90000-00001"},
+ {"full_name":"Dev K.","phone":"+91-90000-00002"}]</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">Content-Range: 0-1/18240</span><span class="bwhat">Two rows came back, out of 18,240 readable rows. That number is your impact statement, and you did not need to download them.</span></li>
+              <li><span class="bkey">the fix</span><span class="bwhat">Turn on RLS for <code>profiles</code> and add a policy so each user can only read their own row. After the fix, the same request returns <code>[]</code>.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Different On Different Tech Stacks</h2>
+        <div class="stack-grid">
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Supabase</div>
+            <p>Check tables, views, RPC functions, storage policies and auth settings separately. The dashboard's Security Advisor flags tables with RLS off and other common mistakes.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Firebase</div>
+            <p>Firestore, Realtime Database and Storage each have their own rules file, so test all three. App Check slows down abuse but does not replace rules. It is not authorization.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> AI-built apps and quick MVPs</div>
+            <p>Apps made with AI app builders often use Supabase with generated tables. Check every table. Policies are often missing or set to <code>using (true)</code> to "make it work".</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Detection Tips</h2>
+        <table class="detect-table">
+          <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
+          <tbody>
+            <tr><td>JavaScript search</td><td><code>supabase.co</code>, <code>apikey</code>, <code>sb_publishable_</code>, <code>sb_secret_</code>, <code>service_role</code>, <code>firebaseio.com</code>, <code>.from('</code>, <code>.rpc('</code>.</td></tr>
+            <tr><td>Key decoding</td><td>The <code>role</code> claim in a JWT key: <code>anon</code> is fine, <code>service_role</code> is critical.</td></tr>
+            <tr><td>Logged-out read</td><td><code>200</code>/<code>206</code> with rows is a finding. <code>200</code> with <code>[]</code> usually means RLS is filtering. <code>401</code> or "permission denied" means blocked.</td></tr>
+            <tr><td>Two-account test</td><td>Account A can read or change account B's rows.</td></tr>
+            <tr><td>Count header</td><td><code>Prefer: count=exact</code> shows how many rows are exposed in <code>Content-Range</code>.</td></tr>
+            <tr><td>Self-audit</td><td>Supabase Security Advisor, and the <code>pg_tables</code> / <code>pg_policies</code> queries above.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="section">
+        <h2>Quick Fixes That Don't Work</h2>
+        <ul>
+          <li><strong>"We hid the key"</strong> &mdash; the public key always ships to the browser. Hiding or minifying it changes nothing.</li>
+          <li><strong>"The button isn't in the UI"</strong> &mdash; the REST API is reachable directly, whatever the screens show.</li>
+          <li><strong>"Only logged-in users"</strong> &mdash; if anyone can sign up, a rule for "authenticated" users protects nothing.</li>
+          <li><strong>RLS on the table, but a view on top</strong> &mdash; a view without <code>security_invoker = true</code> reads as its owner and skips the table's policies.</li>
+          <li><strong>Own-row update allowed</strong> &mdash; RLS works on rows, not columns. A user who may update their own row can also change <code>role</code> or <code>credits</code> in it, unless you block those columns.</li>
+        </ul>
+      </section>
+        <div class="callout tip">
+          <svg class="icon"><use href="#icon-tip"></use></svg>
+          <div class="callout-body"><span class="callout-title">Check the key in git history too</span><p>Teams often remove a leaked <code>service_role</code> key from the code but never rotate it. It still works, and it is still in git history. See <a href="../cicd/exposed-secrets.html">Exposed Secrets</a>.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>Remediation Guidance</h2>
+        <ul>
+          <li>Turn on RLS for every table in exposed schemas. With RLS on and no policy, access is denied by default. Then add one policy per action.</li>
+          <li>Write UPDATE policies with both <code>using</code> and <code>with check</code>, so users cannot move rows to another owner.</li>
+          <li>Protect sensitive columns. Revoke table-wide UPDATE and grant only safe columns, or keep roles and credits in a separate admin-only table.</li>
+          <li>Store roles in <code>app_metadata</code> (set by the server), never in user metadata.</li>
+          <li>Create views with <code>security_invoker = true</code>. Avoid <code>SECURITY DEFINER</code> functions, or check <code>auth.uid()</code> inside them and revoke <code>execute</code> from both <code>public</code> and <code>anon</code> (revoking from <code>anon</code> alone does nothing while <code>PUBLIC</code> keeps its default grant).</li>
+          <li>Keep <code>service_role</code> and <code>sb_secret_</code> keys on the server only (backend or Edge Functions). Rotate any key that was ever public.</li>
+          <li>Make storage buckets private and add policies on <code>storage.objects</code>. Turn on email confirmation and add CAPTCHA to sign-up.</li>
+          <li>Add RLS tests to CI (for example pgTAP with <code>supabase test db</code>) and run the Security Advisor before every launch.</li>
+        </ul>
+        <div class="code-block">
+          <div class="code-block-header"><span>Supabase: safe policies for a profiles table</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>alter table public.profiles enable row level security;
+
+create policy "Users read own profile"
+on public.profiles for select
+to authenticated
+using ((select auth.uid()) = id);
+
+create policy "Users update own profile"
+on public.profiles for update
+to authenticated
+using ((select auth.uid()) = id)
+with check ((select auth.uid()) = id);
+
+-- Only let users change safe columns, never role or credits
+revoke update on public.profiles from authenticated;
+grant update (full_name, avatar_url, bio) on public.profiles to authenticated;</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Firebase: Firestore rule that limits users to their own document</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{userId} {
+      allow read, write: if request.auth != null &amp;&amp; request.auth.uid == userId;
+    }
+  }
+}</code></pre>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Reference Links</h2>
+        <ul class="ref-list">
+          <li><a href="https://supabase.com/docs/guides/database/postgres/row-level-security" target="_blank" rel="noopener">Supabase — Row Level Security</a><span class="ref-source">Supabase</span></li>
+          <li><a href="https://supabase.com/docs/guides/api/api-keys" target="_blank" rel="noopener">Supabase — Understanding API keys</a><span class="ref-source">Supabase</span></li>
+          <li><a href="https://supabase.com/docs/guides/database/database-advisors" target="_blank" rel="noopener">Supabase — Database Advisors (Security Advisor)</a><span class="ref-source">Supabase</span></li>
+          <li><a href="https://supabase.com/docs/guides/storage/security/access-control" target="_blank" rel="noopener">Supabase — Storage access control</a><span class="ref-source">Supabase</span></li>
+          <li><a href="https://firebase.google.com/docs/rules/insecure-rules" target="_blank" rel="noopener">Firebase — Avoid insecure rules</a><span class="ref-source">Firebase</span></li>
+          <li><a href="https://www.postgresql.org/docs/current/sql-createview.html" target="_blank" rel="noopener">PostgreSQL — CREATE VIEW (security_invoker)</a><span class="ref-source">PostgreSQL</span></li>
+          <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2025-48757" target="_blank" rel="noopener">CVE-2025-48757 — Insufficient RLS in Lovable-generated apps (disputed)</a><span class="ref-source">NVD</span></li>
+        </ul>
+      </section>
+      <section class="related-pages">
+        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="../web/idor.html"><span>Insecure Direct Object Reference (IDOR)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../cicd/exposed-secrets.html"><span>Exposed Secrets &amp; Credential Leakage</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="aws-s3-iam.html"><span>AWS S3 &amp; IAM Misconfigurations</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+      </section>
+
+      <div class="mark-understood" data-page-id="supabase-firebase">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I've read this and understand how to test Supabase and Firebase apps.</label>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>

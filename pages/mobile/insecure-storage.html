@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>Insecure Data Storage (Mobile) — VAPT_Notes</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content">
+      <h1>Insecure Data Storage (Mobile) <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">Mobile</span>
+        Last updated: 2026-11-29
+        <span class="meta-badges"><span class="badge sev-medium"><svg class="icon"><use href="#icon-warning"></use></svg><span class="badge-label">Severity:</span> Medium</span><span class="badge diff-beginner"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Beginner</span></span>
+      </p>
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">Insecure data storage means a phone app saves private data in a place where others can read it.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Think of it like...</span><p>Writing your PIN on a sticky note and leaving it on the table.</p></div>
+          <div class="simple-card example"><span class="simple-label">Real-life example</span><p>A banking app saves the login token in a plain file. Anyone who gets the phone's files can read it.</p></div>
+          <div class="simple-card impact"><span class="simple-label">What can go wrong</span><p>Attackers can steal tokens, passwords or private data from the phone or its backup.</p></div>
+        </div>
+      </aside>
+
+      <section class="section">
+        <h2>How the Attack Happens</h2>
+        <ol class="flow">
+          <li class="flow-step who-app"><span class="flow-who">1. App</span><span class="flow-what">Saves a secret as plain text on the phone.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">2. Attacker</span><span class="flow-what">Gets the phone's files (lost phone, backup or malware).</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">3. Attacker</span><span class="flow-what">Opens the file and reads it.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">4. Result</span><span class="flow-what">The secret is stolen.</span></li>
+        </ol>
+      </section>
+
+      <div class="quick-ref">
+        <div class="quick-ref-title"><svg class="icon"><use href="#icon-key"></use></svg> Remember These 4 Things</div>
+        <ul><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Apps often store tokens, personal data or passwords in plain text. That includes files, databases and logs.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Phones give apps a safe place for secrets: Keychain on iOS, Keystore-backed storage on Android. Use it.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>A rooted or jailbroken phone gives an attacker direct access to every file the app saved.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Even a 'deleted' file can come back in a phone backup.</span></li></ul>
+      </div>
+
+
+      <section class="section">
+        <h2>Explanation</h2>
+        <p>
+          Insecure data storage means sensitive data is left readable on the phone. This can be
+          plain-text passwords, tokens or personal data. It can sit in a database, a settings file,
+          a log, or a phone backup. Anyone with physical access, a rooted phone, or a bad app that
+          shares storage can read it.
+        </p>
+      </section>
+        <div class="callout tip">
+          <svg class="icon"><use href="#icon-tip"></use></svg>
+          <div class="callout-body"><span class="callout-title">Pull the app's saved files, don't just read the screens</span><p>On a rooted or jailbroken test phone (or emulator), pull the whole app data folder. Search it for tokens, passwords or personal data. This almost always finds more than tapping around the app's own screens.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>How It Works</h2>
+        <p>
+          Android apps often leak data through plain <code>SharedPreferences</code> (a settings file),
+          files anyone can read in external storage, debug <code>Log.d</code> lines left in the
+          finished app, and databases with no encryption. iOS apps leak through plain
+          <code>NSUserDefaults</code>, plist files (settings files), Keychain items saved with weak
+          access rules, and data kept in unencrypted iTunes or iCloud backups.
+        </p>
+      </section>
+
+      <section class="section">
+        <h2>Step-by-Step: How To Test For Insecure Local Storage</h2>
+        <ol class="workflow-steps">
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Set up a rooted or jailbroken test phone</span>
+              <p>Install the app on a rooted Android phone or emulator, or a jailbroken iOS device or simulator. Most of this needs no jailbreak, just <code>adb root</code> on an emulator. Root or jailbreak gives you direct access to the files, instead of only the app's own screens.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Pull the app's saved files</span>
+              <p>On Android, run <code>adb root</code> on an emulator, or <code>adb shell su</code> on a rooted phone. (<code>run-as &lt;PACKAGE_NAME&gt;</code> only works if the app is a debuggable build.) List files and check databases and settings files under <code>/data/data/&lt;PACKAGE_NAME&gt;/</code>. On iOS, pull the app's <code>Documents</code> and <code>Library</code> folders from a jailbroken device. Or pull them from an iTunes/Finder backup if you have no jailbreak.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Search for anything sensitive saved as plain text</span>
+              <p>Search every file for API tokens, passwords, personal data or saved full requests. Databases and settings files are the obvious spots. Also check cache folders. Apps often dump whole API replies there for offline use.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check the phone's logs</span>
+              <p>Run <code>adb logcat</code> while using the app. Look for tokens, passwords or personal data printed by debug lines left in by mistake. This is a common, easy find. Developers log things while building the app and forget to remove it.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check the keyboard, clipboard and app-switcher preview</span>
+              <p>Does the keyboard remember sensitive fields? Does the app leave data in the clipboard? Also check this. Does sending the app to the background show a sensitive screen in the task switcher's picture? Think balance, ID number or card number.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section">
+        <h2>Example Payloads</h2>
+        <div class="code-block">
+          <div class="code-block-header"><span>Pull app's shared prefs (Android, rooted device/emulator)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code># Emulator: restart adb as root first
+adb root
+adb shell ls -la /data/data/&lt;PACKAGE_NAME&gt;/shared_prefs/
+adb shell cat /data/data/&lt;PACKAGE_NAME&gt;/shared_prefs/&lt;FILE&gt;.xml
+# Rooted phone: use su instead
+adb shell su -c 'cat /data/data/&lt;PACKAGE_NAME&gt;/shared_prefs/&lt;FILE&gt;.xml'</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Pull and inspect app's SQLite databases</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code># Needs adb running as root (adb root on an emulator)
+adb shell ls /data/data/&lt;PACKAGE_NAME&gt;/databases/
+adb pull /data/data/&lt;PACKAGE_NAME&gt;/databases/&lt;DB_FILE&gt; ./loot/
+sqlite3 ./loot/&lt;DB_FILE&gt; ".tables"</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Grep decompiled app for hardcoded secrets</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>apktool d &lt;APP_NAME&gt;.apk -o decompiled/
+grep -rEi "(api[_-]?key|secret|password|token)" decompiled/</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>iOS — inspect app container (jailbroken device)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>ssh root@&lt;DEVICE_IP&gt; "find /var/mobile/Containers/Data/Application/&lt;APP_UUID&gt;/ -iname '*.plist' -o -iname '*.sqlite*'"</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>MobSF automated static/dynamic analysis</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>docker run -it --rm -p 8000:8000 opensecurity/mobile-security-framework-mobsf:latest
+# Then open http://localhost:8000 and upload &lt;APP_NAME&gt;.apk</code></pre>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Burp Suite Walkthrough: Catching What Gets Stored After Login</h2>
+        <p>A phone app's own traffic can be routed through Burp just like a website's. Use the same proxy and CA-cert setup from the Burp Suite guide. Just point it at the phone or emulator instead of a desktop browser. Here is a login call caught in Burp, and what it leads to on the phone afterward.</p>
+        <div class="burp-walkthrough">
+          <div>
+            <div class="burp-panel-header is-request"><svg class="icon"><use href="#icon-request"></use></svg> Request — the app's own login call</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>POST /api/v1/login HTTP/1.1
+Host: api.shopperly-app.com
+Content-Type: application/json
+Content-Length: 46
+
+{"username":"alice","password":"hunter2!"}</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">Content-Type: application/json</span><span class="bwhat">A normal HTTPS API call. Proxying it through Burp needs nothing extra beyond installing Burp's CA certificate on the phone, the same as for a website.</span></li>
+              <li><span class="bkey">username / password</span><span class="bwhat">Sent the same way a web login form would send it. Nothing unusual here. The bug is not in this request. It is in what the app does with the reply.</span></li>
+            </ul>
+          </div>
+          <div>
+            <div class="burp-panel-header is-response"><svg class="icon"><use href="#icon-response"></use></svg> Response — and what the app does with it afterward</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw response</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"status":"ok","user_id":4471,"auth_token":"eyJhbGciOiJIUzI1NiJ9.4471.9f8a7b6c5d","display_name":"alice"}</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">auth_token field</span><span class="bwhat">A long-lived login token, sent correctly over HTTPS. The network part is not the problem. But pull <code>/data/data/&lt;PACKAGE_NAME&gt;/shared_prefs/</code> right after this call, and you will find this exact token sitting in a plain-text file.</span></li>
+              <li><span class="bkey">the actual bug</span><span class="bwhat">The app saves this token as plain text, readable by anything with file access. It should go in the phone's secure storage instead: encrypted with an Android Keystore key, or in the iOS Keychain. The HTTPS reply itself was fine.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Different On Different Platforms</h2>
+        <div class="stack-grid">
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Android</div>
+            <p><code>SharedPreferences</code> is a plain-text settings file by default, saved at <code>/data/data/&lt;PACKAGE_NAME&gt;/shared_prefs/</code>. Apps must encrypt sensitive values on purpose, with a key kept in the Android Keystore. (Jetpack's <code>EncryptedSharedPreferences</code> used to do this, but Google has now deprecated it.) If a developer just uses the normal <code>SharedPreferences</code> for anything sensitive, it stays unencrypted by design, not by accident.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> iOS</div>
+            <p><code>UserDefaults</code> and plist files (settings files) are plain text by default too. Anything sensitive must be sent to the Keychain on purpose. A token or password sitting in a plist is the same mistake as unencrypted <code>SharedPreferences</code> on Android, just a different name.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> React Native / Flutter</div>
+            <p>React Native's <code>AsyncStorage</code> and Flutter's <code>shared_preferences</code> package are both plain text by default too. The cross-platform API just wraps the same native system underneath. It is the same bug with a different name.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Detection Tips</h2>
+        <table class="detect-table">
+          <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
+          <tbody>
+            <tr><td>Static analysis</td><td>Decompile the APK/IPA. Search for hardcoded keys or secrets, and for <code>SharedPreferences</code> that hold sensitive values with no Keystore-backed encryption.</td></tr>
+            <tr><td>Dynamic analysis</td><td>Use the app normally. Then pull its data folder and check every file for plain-text sensitive data.</td></tr>
+            <tr><td>Backup analysis</td><td>Take an unencrypted device backup. Search it for the app's sensitive files.</td></tr>
+            <tr><td>Automated</td><td>Use <code>MobSF</code>, <code>objection</code> or <code>Frida</code> scripts (Android and iOS).</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="section">
+        <h2>Common WAF/Filter Bypasses</h2>
+        <ul>
+          <li>A normal WAF does not apply here. This is a local, on-device issue. The closest thing to a "bypass" is beating basic root-detection so you can reach the raw files. For example, Frida scripts can skip root or jailbreak checks.</li>
+          <li>Getting past certificate pinning to see traffic that reveals how and where data gets stored afterward.</li>
+        </ul>
+      </section>
+        <div class="callout warning">
+          <svg class="icon"><use href="#icon-warning"></use></svg>
+          <div class="callout-body"><span class="callout-title">Check backups as a separate weak spot</span><p>Data an app tries to protect while running can still end up in an unencrypted local backup. Test <code>adb backup</code> on Android, for apps that target Android 11 (API 30) or lower. Newer apps are left out of <code>adb backup</code> unless they are debuggable. Also test unencrypted iTunes backups on iOS. People often miss this. It can pull "protected" app data with no root needed.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>Remediation Guidance</h2>
+        <ul>
+          <li>Use the phone's built-in encrypted storage for anything sensitive. On Android, encrypt values with a key held in the Android Keystore. Avoid Jetpack's <code>EncryptedSharedPreferences</code> in new code, since it is now deprecated. On iOS, that is Keychain with the right access class.</li>
+          <li>Never log sensitive data in the finished app. Strip debug logging before release.</li>
+          <li>Keep sensitive files out of device backups. Use <code>android:allowBackup="false"</code> or backup rules on Android, and <code>NSURLIsExcludedFromBackupKey</code> on iOS.</li>
+          <li>Store as little as possible on the phone. Prefer short-lived tokens over long-lived passwords.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Reference Links</h2>
+        <ul class="ref-list">
+          <li><a href="https://owasp.org/www-project-mobile-top-10/" target="_blank" rel="noopener">OWASP Mobile Top 10</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://mas.owasp.org/MASTG/" target="_blank" rel="noopener">OWASP Mobile Application Security Testing Guide (MASTG)</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2021-25337" target="_blank" rel="noopener">CVE-2021-25337 — Samsung app insecure storage/permission example</a><span class="ref-source">NVD</span></li>
+        </ul>
+      </section>
+      <section class="related-pages">
+        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="improper-platform-usage.html"><span>Improper Platform Usage (Mobile)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../web/session-flaws.html"><span>Session Management Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../api/jwt.html"><span>JWT Attacks</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+      </section>
+
+      <div class="mark-understood" data-page-id="insecure-storage">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I've read this and understand how to test for insecure data storage on mobile.</label>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>

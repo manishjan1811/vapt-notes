@@ -1,0 +1,284 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>Kubernetes Misconfigurations — VAPT_Notes</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content">
+      <h1>Kubernetes Misconfigurations <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">Cloud / Misconfig</span>
+        Last updated: 2026-11-29
+        <span class="meta-badges"><span class="badge sev-high"><svg class="icon"><use href="#icon-warning"></use></svg><span class="badge-label">Severity:</span> High</span><span class="badge diff-advanced"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Advanced</span></span>
+      </p>
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">Kubernetes manages many containers at once. Bad settings can give an attacker control of the whole system.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Think of it like...</span><p>An airport control tower. If its radio has no password, anyone can give orders to every plane.</p></div>
+          <div class="simple-card example"><span class="simple-label">Real-life example</span><p>A Kubernetes service port is open with no login. An attacker lists and controls the running containers.</p></div>
+          <div class="simple-card impact"><span class="simple-label">What can go wrong</span><p>Attackers can read secrets and take over the whole cluster.</p></div>
+        </div>
+      </aside>
+
+      <section class="section">
+        <h2>How the Attack Happens</h2>
+        <ol class="flow">
+          <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Finds an open Kubernetes port on the network.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">2. Attacker</span><span class="flow-what">Asks it for the list of running pods.</span></li>
+          <li class="flow-step who-app"><span class="flow-who">3. Kubernetes</span><span class="flow-what">Answers with no login check at all.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">4. Result</span><span class="flow-what">The attacker reads secrets or takes control.</span></li>
+        </ol>
+      </section>
+
+      <div class="quick-ref">
+        <div class="quick-ref-title"><svg class="icon"><use href="#icon-key"></use></svg> Remember These 4 Things</div>
+        <ul><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Three weak spots matter most: too much access (RBAC), open dashboards or APIs, and containers with too much power.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Pods often get a token by default that can do far more than that pod needs.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>A kubelet or API server with no login check is a fast path to full cluster control.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>By default, any pod can talk to any other pod. That is not safe, it is just the starting state.</span></li></ul>
+      </div>
+
+
+      <section class="section">
+        <h2>Explanation</h2>
+        <p>
+          A Kubernetes cluster is a system that runs many containers for you. It has many parts:
+          the API server, the kubelet (the agent on each machine), etcd (its database), the
+          container runtime, RBAC (access rules) and network policy. Each one has its own default
+          settings. One weak part can break the safety of the whole cluster.
+        </p>
+        <p>
+          Most real break-ins are not a Kubernetes bug. They happen because someone left a part
+          with no login, gave it too much access, or kept defaults meant for a test lab, not
+          for production.
+        </p>
+      </section>
+        <div class="callout warning">
+          <svg class="icon"><use href="#icon-warning"></use></svg>
+          <div class="callout-body"><span class="callout-title">Default tokens often have too much power</span><p>Many clusters still give every pod a default access token. That token often has more rights than the pod needs. If you can run commands inside any pod, check <code>/var/run/secrets/kubernetes.io/serviceaccount/token</code>. Then test what the Kubernetes API lets that token do.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>How It Works</h2>
+          <li><strong>Exposed kubelet API / dashboard</strong> — the kubelet is the agent that runs on each machine. Its read-only port (10255) or main port (10250), if reachable with no proper login, shows pod lists and logs. It can even let you run commands inside pods. A Kubernetes Dashboard with no login is an equally direct path to full control.</li>
+          <li><strong>Overly permissive RBAC</strong> — RBAC is the rule system for who can do what. A rule that grants <code>cluster-admin</code> (full control) to a token used by many pods means one hacked pod gets near-total control.</li>
+          <li><strong>Privileged pods/containers and hostPath mounts</strong> — some pods get too much power. This happens with <code>privileged: true</code>, with too many extra capabilities, or with a <code>hostPath</code> mount (a folder shared from the host). Each one erases the wall between container and host, letting an attacker reach the host machine.</li>
+          <li><strong>Exposed etcd</strong> — etcd is Kubernetes' database. It stores the whole cluster state, including Secrets, often as plain text. If etcd can be reached with no mutual TLS (a two-way login check), an attacker can dump every Secret in the cluster.</li>
+          <li><strong>Secrets stored as plain env vars</strong> — a Secret given to a container as an environment variable can leak easily. It can show up in process lists, crash reports or logs. Mounting it as a file is safer.</li>
+          <li><strong>Network policy gaps</strong> — with no <code>NetworkPolicy</code> rule set, every pod can talk to every other pod by default. One hacked low-value pod can then reach a high-value service like a database directly.</li>
+      </section>
+
+      <section class="section">
+        <h2>Step-by-Step: How To Test For It</h2>
+        <ol class="workflow-steps">
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check if the API server answers with no login</span>
+              <p>Run <code>kubectl --server=https://target:6443 get pods</code> with no credentials at all. If it returns real data instead of an error, anonymous access is on. That should never happen.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check a pod's own access token</span>
+              <p>Do this from inside a hacked pod, or through SSRF reaching into the cluster. Run <code>cat /var/run/secrets/kubernetes.io/serviceaccount/token</code>. Then try that token directly against the API server. Many pods get a token with far more rights than they need.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Look for RBAC rules that are too broad</span>
+              <p>Look for a <code>cluster-admin</code> rule attached to a workload that does not need it. A well-written role is pointless if it is handed out too widely.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check the Kubelet API on port 10250 for no login</span>
+              <p>This one address can show pod logs, and even let you run commands in pods. Check it on its own. It can be set up wrong even if the API server in step 1 is fine.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check for an exposed Dashboard and plain-text Secrets</span>
+              <p>A Kubernetes Dashboard with no login is just as direct a path to full control. Also run <code>kubectl describe pod</code> on anything you can reach. It often reveals Secrets given as plain environment variables instead of mounted files.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section">
+        <h2>Example Payloads</h2>
+        <div class="code-block">
+          <div class="code-block-header"><span>Anonymous kubelet API probe</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>curl -k https://&lt;TARGET_HOST&gt;:10250/pods</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>Unauthenticated read-only kubelet port</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>curl http://&lt;TARGET_HOST&gt;:10255/pods
+curl http://&lt;TARGET_HOST&gt;:10255/spec</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>RBAC self-permission enumeration (requires any valid token/kubeconfig)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>kubectl --token=&lt;TOKEN&gt; --server=https://&lt;TARGET_HOST&gt;:6443 --insecure-skip-tls-verify auth can-i --list</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>In-pod check for mounted service account token + privilege level</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>cat /var/run/secrets/kubernetes.io/serviceaccount/token
+cat /proc/1/status | grep -i cap
+ls -la /var/run/docker.sock 2&gt;/dev/null</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>Unauthenticated etcd client probe</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>etcdctl --endpoints=https://&lt;TARGET_HOST&gt;:2379 get / --prefix --keys-only</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>kube-hunter / kube-bench style audit scan</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>kube-hunter --remote &lt;TARGET_HOST&gt;
+kube-bench run --targets node,policies</code></pre>
+        </div>
+
+        <p>See the <a href="../../workspace.html">Workspace</a> generator for a target-filled recon/enumeration plan.</p>
+      </section>
+
+      <section class="section">
+        <h2>Request/Response Walkthrough: Anonymous Kubelet API Access</h2>
+        <p>You do not need Burp here either. One raw <code>curl</code> to the kubelet port shows the whole problem.</p>
+        <div class="burp-walkthrough">
+          <div>
+            <div class="burp-panel-header is-request"><svg class="icon"><use href="#icon-request"></use></svg> Request — raw curl</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>curl -k https://target:10250/pods</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">-k</span><span class="bwhat">This skips checking the TLS certificate. Kubelet often uses a self-signed certificate. This flag just makes the connection work. It is not part of the bug.</span></li>
+              <li><span class="bkey">no Authorization header, no client cert</span><span class="bwhat">Nothing proves who is asking. On a properly secured kubelet, this alone would get the request rejected before it reached <code>/pods</code>.</span></li>
+            </ul>
+          </div>
+          <div>
+            <div class="burp-panel-header is-response"><svg class="icon"><use href="#icon-response"></use></svg> Response — what you get back</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw response</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>HTTP/1.1 200 OK
+Content-Type: application/json
+
+{
+  "kind": "PodList",
+  "items": [
+    {"metadata": {"name": "payments-api-7f9c", "namespace": "prod"}},
+    {"metadata": {"name": "internal-admin-5b2d", "namespace": "prod"}}
+  ]
+}</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">HTTP/1.1 200 OK with no auth challenge at all</span><span class="bwhat">A secured kubelet would reply <code>401 Unauthorized</code> here, asking for a certificate or token first. Getting a plain 200 means anonymous access is turned on.</span></li>
+              <li><span class="bkey">full JSON listing of every pod on the node</span><span class="bwhat">This alone is a serious finding. The same open address can also return pod logs. On some setups it can even let you run commands inside those pods.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Different Across Stacks</h2>
+        <div class="stack-grid">
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> The application layer</div>
+            <p>This is a weak spot in the infrastructure layer, not the app’s programming language. Kubernetes does not care if the app is Node, Python, Java or Go.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> How attackers actually reach it</div>
+            <p>The usual real-world path in is an SSRF bug (see the <a href="../web/ssrf.html">SSRF page</a>) found in any app running inside the cluster. SSRF lets an app be tricked into sending requests to places it should not reach. A simple web app SSRF that can reach internal addresses can connect straight to the Kubernetes API server, kubelet or etcd. That turns one app bug into a cluster-wide takeover.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Why this matters for triage</div>
+            <p>The way in is usually SSRF, not a Kubernetes-only bug. So do not skip these checks just because "we don't run anything Kubernetes-specific." Any bug that can reach internal addresses is a possible way in.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Detection Tips</h2>
+        <table class="detect-table">
+          <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
+          <tbody>
+            <tr><td>Port scan</td><td>Check if ports 6443 (API server), 10250/10255 (kubelet), 2379/2380 (etcd) or 8080 (an old, insecure API port) answer with no TLS or login.</td></tr>
+            <tr><td>Anonymous auth check</td><td>Ask kubelet or API server endpoints with no credentials. A 200 reply instead of 401/403 means anonymous access is on.</td></tr>
+            <tr><td>RBAC enumeration</td><td>Run <code>kubectl auth can-i --list</code> with any token you have, including a pod's own token. This maps its real rights.</td></tr>
+            <tr><td>Pod spec audit</td><td>Check manifests or Helm charts for <code>privileged: true</code>, added capabilities, <code>hostPath</code>/<code>hostNetwork</code>/<code>hostPID</code>, and whether token auto-mount is off where it should be.</td></tr>
+            <tr><td>Secret handling audit</td><td>Search deployments for Secrets given as environment variables, through <code>env:</code> (<code>secretKeyRef</code>) or <code>envFrom:</code>. Mounting them as files with a volume is safer.</td></tr>
+            <tr><td>Automated</td><td>Use <code>kube-hunter</code> (remote attack-surface scanner), <code>kube-bench</code> (checklist scanner), <code>kubeaudit</code> or <code>trivy k8s</code>.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="section">
+        <h2>Common WAF/Filter Bypasses</h2>
+        <ul>
+          <li>A normal WAF does not usually apply here. Most Kubernetes findings are control-plane or network mistakes, not things a filter can catch.</li>
+          <li><strong>Network policy gaps as the closest "bypass"</strong> — picture a cluster with only some NetworkPolicies set. A pod in an open namespace can often still reach a "protected" service in another namespace. This happens if the rules were not mirrored on both sides.</li>
+          <li><strong>Service mesh mTLS gaps</strong> — a service mesh can require mutual TLS (a two-way login check) between services. If only some workloads use that rule, traffic from one outside it may still get through in a permissive mode. That skips the check it was meant to enforce.</li>
+        </ul>
+      </section>
+        <div class="callout tip">
+          <svg class="icon"><use href="#icon-tip"></use></svg>
+          <div class="callout-body"><span class="callout-title">RBAC checks need both directions</span><p>Do not just ask "what can this role do." Also ask who holds it. Check which users, groups or service accounts are tied to powerful roles like <code>cluster-admin</code>. A perfectly scoped role is useless if it is handed out too widely.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>Remediation Guidance</h2>
+        <ul>
+          <li>Turn off anonymous access on the kubelet and API server. Require a TLS certificate or token for every control-plane part.</li>
+          <li>Give the least access needed (least privilege) in RBAC. Avoid <code>cluster-admin</code> rules on service accounts used by normal workloads. Scope roles and role bindings per namespace.</li>
+          <li>Set <code>privileged: false</code>. Drop all capabilities by default (<code>capabilities: {drop: ["ALL"]}</code>) and add back only what is needed. Avoid <code>hostPath</code>, <code>hostNetwork</code> and <code>hostPID</code> unless truly necessary.</li>
+          <li>Turn on etcd encryption at rest. Require mutual TLS for all etcd traffic. Never expose etcd to pod or outside networks directly.</li>
+          <li>Give Secrets as mounted files, not environment variables, where you can. Use an external secret manager (Vault or a cloud key-management service) for sensitive values.</li>
+          <li>Apply a default-deny <code>NetworkPolicy</code> per namespace. Then allow only the pod-to-pod traffic you actually need.</li>
+          <li>Turn off automatic token mounting (<code>automountServiceAccountToken: false</code>) for pods that never call the API server.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Reference Links</h2>
+        <ul class="ref-list">
+          <li><a href="https://owasp.org/www-project-kubernetes-top-ten/" target="_blank" rel="noopener">OWASP — Kubernetes Top 10</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://kubernetes.io/docs/concepts/security/" target="_blank" rel="noopener">Kubernetes — Security documentation</a><span class="ref-source">Kubernetes Docs</span></li>
+          <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2018-1002105" target="_blank" rel="noopener">CVE-2018-1002105 — Kubernetes API server privilege escalation via crafted requests</a><span class="ref-source">NVD</span></li>
+        </ul>
+      </section>
+      <section class="related-pages">
+        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="docker.html"><span>Docker Misconfigurations</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="aws-s3-iam.html"><span>AWS S3 & IAM Misconfigurations</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../cicd/pipeline-misconfig.html"><span>CI/CD Pipeline Misconfigurations</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+      </section>
+
+      <div class="mark-understood" data-page-id="kubernetes">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I've read this and understand how to test for Kubernetes misconfigurations.</label>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>

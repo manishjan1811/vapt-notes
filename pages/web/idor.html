@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>Insecure Direct Object Reference (IDOR) — VAPT_Notes</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content">
+      <h1>Insecure Direct Object Reference (IDOR) <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">Web App Vulns</span>
+        Last updated: 2026-11-29
+        <span class="meta-badges"><span class="badge sev-high"><svg class="icon"><use href="#icon-warning"></use></svg><span class="badge-label">Severity:</span> High</span><span class="badge diff-beginner"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Beginner</span></span>
+      </p>
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">IDOR means changing a number in a link lets you see other people's data.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Think of it like...</span><p>A hotel that never checks room keys. Your room is 101. You can open 102 just by walking up to it.</p></div>
+          <div class="simple-card example"><span class="simple-label">Real-life example</span><p>Your invoice link ends in /invoice/4471. You change it to /invoice/4472 and see a stranger's invoice.</p></div>
+          <div class="simple-card impact"><span class="simple-label">What can go wrong</span><p>Attackers can read or change the private data of many users.</p></div>
+        </div>
+      </aside>
+
+      <section class="section">
+        <h2>How the Attack Happens</h2>
+        <ol class="flow">
+          <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Logs in as themselves, a normal user.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">2. Attacker</span><span class="flow-what">Changes the ID number in the request.</span></li>
+          <li class="flow-step who-app"><span class="flow-who">3. Website</span><span class="flow-what">Never checks who actually owns that ID.</span></li>
+          <li class="flow-step who-victim"><span class="flow-who">4. Result</span><span class="flow-what">Attacker sees or edits someone else's data.</span></li>
+        </ol>
+      </section>
+
+      <div class="quick-ref">
+        <div class="quick-ref-title"><svg class="icon"><use href="#icon-key"></use></svg> Remember These 4 Things</div>
+        <ul><li><svg class="icon"><use href="#icon-tip"></use></svg><span>IDOR happens when a site trusts an ID without checking who owns it.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>It is a permissions bug. Any logged-in low-level user can be the attacker.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Simple counting IDs are easy to attack. Random-looking IDs (UUIDs) help, but still need a real ownership check.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Always test with a second real test account, not just guesses.</span></li></ul>
+      </div>
+
+
+      <section class="section">
+        <h2>Explanation</h2>
+        <p>
+          IDOR happens when a site shows a reference to something private, like a database row ID,
+          a file name, or a key. It lets a user reach that object by changing the reference. The
+          server never checks again if that user is allowed to touch it. The request looks totally
+          normal. The server just never asks: "does this person actually own this?"
+        </p>
+        <p>In APIs, the same bug has another name: <strong>BOLA</strong> (Broken Object Level Authorization). It is OWASP's #1 API security risk.</p>
+      </section>
+        <div class="callout key-takeaway">
+          <svg class="icon"><use href="#icon-key"></use></svg>
+          <div class="callout-body"><span class="callout-title">Two accounts, always</span><p>The fastest way to confirm IDOR uses two low-level test accounts. Grab an object reference from account A. Replay the same request while logged in as account B. If B can read or change A's object, that is a confirmed bug. It does not matter how "random" the ID looked.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>How It Works</h2>
+        <ul>
+          <li><strong>Horizontal privilege escalation</strong> &mdash; a normal user reaches another normal user's data. For example, changing <code>/api/orders/1042</code> to <code>/api/orders/1043</code> shows a different customer's order.</li>
+          <li><strong>Vertical privilege escalation</strong> &mdash; a low-level user reaches admin-only data or actions. They guess an admin-only link, like <code>/api/admin/users/7/reset-password</code>, just by knowing the pattern.</li>
+          <li><strong>Sequential ID enumeration</strong> &mdash; counting IDs like <code>/invoice/1001</code>, <code>/invoice/1002</code> are easy to walk through one by one.</li>
+          <li><strong>UUID "security by obscurity"</strong> &mdash; switching to random UUIDs stops easy counting. But it is not a real fix. A UUID can still leak, say in an email link or client code. The site still needs a real check. "Hard to guess" is not the same as "checked".</li>
+          <li><strong>Read vs write endpoints</strong> &mdash; a site may correctly guard the "view profile" page. It can still forget the check on "export profile" or "update profile" using the same ID.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Step-by-Step: How To Test For It</h2>
+        <ol class="workflow-steps">
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Find any field holding an ID</span>
+              <p>Look at every link, parameter, and request body for an order, invoice, user, document, or ticket ID. Anything that points at one specific object counts.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Note the ID that truly belongs to you</span>
+              <p>Confirm which value is really yours first. That gives you a clean baseline before you start swapping it for other values.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Swap just that ID in Repeater</span>
+              <p>Change only the ID. Try a nearby value, like yours &plusmn; 1, or a second test account's ID. Keep your own cookie the same.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Compare the result</span>
+              <p>Does it return someone else's data with a <code>200</code>? Or does the server correctly reply with <code>403</code> or <code>404</code>? A <code>200</code> full of another user's data is the bug.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Repeat for every HTTP method on that endpoint</span>
+              <p>Teams often check <code>GET</code> but forget <code>PUT</code>, <code>DELETE</code>, or <code>PATCH</code> on the same resource. Always test every verb, not just the one the screen uses.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section">
+        <h2>Example Payloads</h2>
+        <div class="code-block">
+          <div class="code-block-header"><span>ID substitution probe (horizontal)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>&lt;TARGET_URL&gt;/api/users/&lt;VICTIM_ID&gt;/profile</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>Vertical escalation probe (non-admin calling an admin-shaped endpoint)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>curl -H 'Authorization: Bearer &lt;LOW_PRIV_TOKEN&gt;' \
+  &lt;TARGET_URL&gt;/api/admin/users/&lt;ANY_ID&gt;/reset-password -X POST</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>Sequential ID enumeration with ffuf</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code># ids.txt contains a numeric range, e.g. seq 1 2000 > ids.txt
+ffuf -w ids.txt -u &lt;TARGET_URL&gt;/api/user/FUZZ -H 'Cookie: &lt;SESSION_COOKIE&gt;' \
+  -mc 200 -fs &lt;SIZE_OF_A_KNOWN_403_RESPONSE&gt;</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>Burp Intruder-style ID fuzzing (described, run via Burp UI)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code># Send the authenticated request to Intruder, mark the object ID as the
+# payload position, use a numeric or sniped-UUID payload list, and diff
+# response status/length/content across results for unauthorized access.
+GET /api/documents/§1042§ HTTP/1.1
+Host: &lt;TARGET_HOST&gt;
+Cookie: &lt;SESSION_COOKIE&gt;</code></pre>
+        </div>
+
+        <p>See the <a href="../../workspace.html">Workspace</a> generator for a target-filled recon plan.</p>
+      </section>
+
+      <section class="section">
+        <h2>Burp Suite Walkthrough: A Write-IDOR on a Profile Update</h2>
+        <p>The <a href="../guide/burp-suite-basics.html">Burp Suite basics</a> page shows a <code>GET</code>-based IDOR. This one is worse. The same missing check, on a <code>PUT</code> request, lets one user actually change another's data.</p>
+        <div class="burp-walkthrough">
+          <div>
+            <div class="burp-panel-header is-request"><svg class="icon"><use href="#icon-request"></use></svg> Request: user 117 updates user 118's profile</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>PUT /api/users/118/profile HTTP/1.1
+Host: app.example.com
+Content-Type: application/json
+Cookie: session_id=user117sessiontoken
+
+{"bio":"Updated by attacker","phone":"+1-555-0100"}</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">Cookie: session_id=user117sessiontoken</span><span class="bwhat">This cookie belongs to account 117. The attacker never logged in as 118. They never gave any proof for that account at all.</span></li>
+              <li><span class="bkey">/api/users/118/profile</span><span class="bwhat">The ID in the URL (118) does not match the session's own account (117). A properly guarded endpoint would reject this mismatch. This one never checks it.</span></li>
+            </ul>
+          </div>
+          <div>
+            <div class="burp-panel-header is-response"><svg class="icon"><use href="#icon-response"></use></svg> Response: the change applies to user 118, not 117</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw response</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"user_id":118,"bio":"Updated by attacker","phone":"+1-555-0100"}</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">"user_id":118 in the response</span><span class="bwhat">Seeing the <em>target</em> ID in the body is the real proof, not just a <code>200</code> status. A follow-up <code>GET</code> on 118's profile would show the same changed data.</span></li>
+              <li><span class="bkey">why this is worse than a read-IDOR</span><span class="bwhat">A read-IDOR only exposes data. This lets an attacker quietly damage another account, or plant fake contact details for a later scam. That is why write-IDOR bugs score more severely.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Different On Different Tech Stacks</h2>
+        <div class="stack-grid">
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> REST APIs generally</div>
+            <p>ORM tools make the safe pattern easy to skip. Code like <code>Model.find(params[:id])</code> trusts the ID alone. The safe version first checks the current user, like <code>current_user.things.find(params[:id])</code>. Then a mismatched ID just returns "not found."</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> GraphQL</div>
+            <p>Fetching an object by its ID inside a resolver with no ownership check is the exact same bug. It is just shaped as a GraphQL query instead of a REST link. The missing check is identical either way.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Mobile app APIs</div>
+            <p>A mobile app's backend is usually the same API a website uses. Route the mobile app's traffic through Burp, just like testing a website. You will find the same weak spot. Do not assume a mobile-only API is safer.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Detection Tips</h2>
+        <table class="detect-table">
+          <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
+          <tbody>
+            <tr><td>Two-account diffing</td><td>Use two low-level test accounts. Swap their object IDs between each other's sessions. Check if the server blocks it.</td></tr>
+            <tr><td>Read vs write coverage</td><td>Test every HTTP verb on an object (GET, PUT, PATCH, DELETE). Read checks often exist while write paths get missed.</td></tr>
+            <tr><td>ID-space fuzzing</td><td>Use <code>ffuf</code> or Burp Intruder to sweep a range of IDs. Flag any <code>200 OK</code> that returns another user's data.</td></tr>
+            <tr><td>Indirect leakage</td><td>Check if "unguessable" UUIDs leak elsewhere, such as an admin listing page, export files, or client-side code.</td></tr>
+            <tr><td>Automated</td><td>Burp Suite's Autorize extension replays requests under a lower-privilege session. OWASP ZAP has similar add-ons.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="section">
+        <h2>Common WAF/Filter Bypasses</h2>
+        <ul>
+          <li>Firewalls usually cannot stop IDOR. The request looks like a normal, well-formed call the attacker is otherwise allowed to make. There is no obvious attack pattern to block.</li>
+          <li><strong>Parameter pollution</strong> &mdash; send the object ID twice, like <code>?id=own_id&amp;id=victim_id</code>. This can confuse the permission check and the real logic.</li>
+          <li><strong>Alternate ID encodings</strong> &mdash; the app may hide IDs with base64, hashids, or a custom encoder. Decode it, change it, and re-encode it. Check if a real ownership check exists at all.</li>
+          <li><strong>Case/format variants</strong> &mdash; try the ID as text, as a number, or with extra zeros. A weak matching check can miss these.</li>
+        </ul>
+      </section>
+        <div class="callout tip">
+          <svg class="icon"><use href="#icon-tip"></use></svg>
+          <div class="callout-body"><span class="callout-title">Don't stop at GET requests</span><p>IDOR is not only about viewing data. Check <code>PUT</code>, <code>PATCH</code>, and <code>DELETE</code> endpoints too. A write-IDOR, where you edit or delete another user's object, usually scores far worse than a read-IDOR. Test both directions.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>Remediation Guidance</h2>
+        <ul>
+          <li>Check ownership on the server for every request that takes an object reference. Never trust that a hard-to-guess ID is enough.</li>
+          <li>Put the check in one shared place, like a single middleware or decorator. Do not rebuild it by hand on every endpoint.</li>
+          <li>Where you can, use an indirect reference map. It swaps the real internal ID for a per-user token, for sensitive objects especially.</li>
+          <li>Apply the same checks on every verb (GET, PUT, PATCH, DELETE). Cover every API version too, not just the main "view" endpoint.</li>
+          <li>Log and alert on failed permission checks or odd sequential access, as an early-warning signal.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Reference Links</h2>
+        <ul class="ref-list">
+          <li><a href="https://owasp.org/www-project-top-ten/" target="_blank" rel="noopener">OWASP Top 10 — Broken Access Control</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://portswigger.net/web-security/access-control/idor" target="_blank" rel="noopener">PortSwigger — IDOR</a><span class="ref-source">PortSwigger</span></li>
+          <li><a href="https://owasp.org/API-Security/editions/2023/en/0xa1-broken-object-level-authorization/" target="_blank" rel="noopener">OWASP API Security Top 10 — API1:2023 Broken Object Level Authorization</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://cheatsheetseries.owasp.org/cheatsheets/Insecure_Direct_Object_Reference_Prevention_Cheat_Sheet.html" target="_blank" rel="noopener">OWASP — IDOR Prevention Cheat Sheet</a><span class="ref-source">OWASP</span></li>
+        </ul>
+      </section>
+      <section class="related-pages">
+        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="auth-bypass.html"><span>Authentication Bypass</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../api/rest-api-flaws.html"><span>REST API Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../logic/price-manipulation.html"><span>Price Manipulation & Cart Tampering</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+      </section>
+
+      <div class="mark-understood" data-page-id="idor">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I've read this and understand how to test for IDOR.</label>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>

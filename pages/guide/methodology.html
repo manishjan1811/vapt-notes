@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>Where Do I Even Start? (Hunting Methodology) — VAPT_Notes</title>
+<meta name="description" content="The exact order of operations for hunting bugs, from reading a program's scope to writing a report that gets paid — with the beginner mistakes that waste the most time." />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content">
+      <h1>Where Do I Even Start? <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">Learning Path</span>
+        Last updated: 2026-11-29
+        <span class="meta-badges"><span class="badge diff-beginner"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Beginner</span></span>
+      </p>
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">A methodology is a checklist. It tells you what to do first, what to do next, and when to stop.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Think of it like...</span><p>A pilot's pre-flight checklist. Pilots follow the same steps every time, so they never forget something important.</p></div>
+          <div class="simple-card example"><span class="simple-label">Real-life example</span><p>Before testing a site, you read what you are allowed to test. Then you look around quietly. Only then do you start trying things.</p></div>
+          <div class="simple-card impact"><span class="simple-label">What can go wrong</span><p>You waste time, miss easy bugs, or test something you are not allowed to touch.</p></div>
+        </div>
+      </aside>
+
+      <div class="quick-ref">
+        <div class="quick-ref-title"><svg class="icon"><use href="#icon-key"></use></svg> TL;DR &mdash; Quick Reference</div>
+        <ul>
+          <li><svg class="icon"><use href="#icon-tip"></use></svg><span>The order never changes. First: <strong>read the rules → set up tools → recon (look around) → map the app by hand.</strong> Then: <strong>test one bug type at a time → confirm it's real → write it up well.</strong> Skip a step and bug hunting feels random.</span></li>
+          <li><svg class="icon"><use href="#icon-tip"></use></svg><span>Recon is not boring prep work. Most paid reports come from a feature that nobody else found. A cleverer trick on a feature everyone already tested pays less.</span></li>
+          <li><svg class="icon"><use href="#icon-tip"></use></svg><span>A clear report on a plain IDOR beats a vague report on a scary bug you cannot prove. An IDOR is a bug where you change an ID and see someone else's data. You get paid for clarity and proof, not drama.</span></li>
+        </ul>
+      </div>
+
+      <section class="section">
+        <h2>The Order of Operations</h2>
+        <p>This is the most important idea on this whole site. Follow these steps in this order. Do it on every target.</p>
+
+        <ol class="workflow-steps">
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Read the scope and rules first, before you touch anything</span>
+              <p>Every program has a policy page on HackerOne, Bugcrowd or Intigriti. A program is a company that pays people to find bugs. The page lists the <strong>in-scope</strong> sites and apps, which are the ones you may test. It lists the <strong>out-of-scope</strong> ones too. It names banned methods. Examples are "no automated scanners," "no DoS" (flooding a site until it breaks) and "no social engineering." It also says what counts as a duplicate. Save a screenshot of this page.</p>
+              <span class="step-why"><strong>Why first:</strong> Testing something out of scope is not a bug report. It is unauthorized access, even by accident. This one step separates an ethical hacker from someone in trouble.</span>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Set up your proxy and tools</span>
+              <p>Run Burp Suite. Send your browser through it. Install its CA certificate. If you have not done this yet, read <a href="burp-suite-basics.html">Burp Suite Explained Line-by-Line</a> first. Do not skip ahead. Without it, you are working blind.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Start with passive recon, and do not touch the target yet</span>
+              <p>Passive recon means collecting facts that are already public. Do this before you send the target any extra request. Look for three things:</p>
+              <ul>
+                <li>Subdomains, which are extra site names like <code>admin.example.com</code>. Use <code>subfinder</code>, <code>amass</code> and the crt.sh certificate logs.</li>
+                <li>Old URLs the site used in the past. Use <code>gau</code> and <code>waybackurls</code>.</li>
+                <li>Secrets left on GitHub. In GitHub code search, look for the company or product name plus <code>path:.env</code> or <code>api_key</code>.</li>
+              </ul>
+              <p>None of this sends any traffic to the target.</p>
+              <span class="step-why"><strong>Why:</strong> This recon is the safest and pays the best. A leaked API key or a forgotten subdomain is often a bigger bug than anything you find by hand-testing the main app.</span>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Do active recon, now that you have permission</span>
+              <p>Now you may touch the target. Find out which subdomains are really alive with <code>httpx</code>. Take a screenshot of each one with <code>gowitness</code> or <code>aquatone</code>. You can then scan 200 hosts in two minutes. You do not need to open 200 tabs. Then fingerprint each one, which means working out what it runs on. See <a href="tech-stack-fingerprinting.html">Spotting the Tech Stack</a> for what to look for.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Map the app by hand, and click everything as every role</span>
+              <p>A role is a type of user, such as admin or guest. Create an account. Make several if you can, such as a free one and a paid or admin one. Click every menu, every settings page and every "..." button. Upload a file if you can. Invite a team member if the app has teams. Your goal is a map of every feature and every role. Burp's HTTP history quietly records every request along the way.</p>
+              <span class="step-why"><strong>Why:</strong> You cannot test what you do not know exists. Automated scanners only see links they can crawl. A feature hidden behind three clicks is invisible to them. You can see it.</span>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">For every feature, ask the same four questions</span>
+              <p>First ask: what is this <em>supposed</em> to do? Then ask four more:</p>
+              <ul>
+                <li><strong>(a)</strong> What if I do it as a different user? Swap an ID, or use a second account's cookie.</li>
+                <li><strong>(b)</strong> What if I do it with no login at all?</li>
+                <li><strong>(c)</strong> What if I do it twice at the same time, or in the wrong order?</li>
+                <li><strong>(d)</strong> What if I send a value the page never lets me send? Try a negative number, a huge string, someone else's email, or an admin role in a signup form.</li>
+              </ul>
+              <span class="step-why"><strong>Why:</strong> This one habit finds IDOR, broken login checks, race conditions and business-logic flaws. A race condition is two actions that collide. A business-logic flaw is an app rule you can trick. These bug types pay best for beginners. You do not need a single exotic payload.</span>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Test one type of bug at a time</span>
+              <p>Do not try a bit of everything on every endpoint. An endpoint is one address where the app takes a request. Pick one bug type. Start with <a href="../web/idor.html">IDOR</a> and <a href="../web/auth-bypass.html">Authentication Bypass</a>. They are cheap to test. They often give beginners the best pay for the effort. Check <em>every</em> endpoint for just that one type. Use the Detection Tips section on each page here.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Confirm it is real before you get excited</span>
+              <p>Kill your own false positives, which are fake alarms. Read the "Don't waste your time" box below. A scanner hit, an echoed string or a slow reply is only a <em>lead</em>. It is not a finding until you prove the impact with your own hands.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Write the report so someone can act on it in two minutes</span>
+              <p>Include a title and a one-line summary. Add numbered steps to reproduce the bug. Add a screenshot or a short screen recording. State the real impact, like "I could view, edit or delete <em>any other user's</em> X." Suggest a fix. See the report template below.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Submit, then be patient and polite</span>
+              <p>Triage means the program team is checking your report. It can take days or weeks. If the program's promised reply time (its SLA) has passed, one polite follow-up is fine. Do not keep pinging them. If they ask for more, send exactly what they ask for, fast.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <div class="callout mistake">
+        <svg class="icon"><use href="#icon-flag"></use></svg>
+        <div class="callout-body"><span class="callout-title">Don't waste your time: common false positives</span>
+          <ul style="margin-bottom:0">
+            <li>Your input shows up unescaped in a reply. That is not yet XSS, which means running your own code in another person's browser. You must prove it actually <em>runs</em> as a script, in the right place.</li>
+            <li>A missing security header, like CSP or X-Frame-Options, is usually only "informational." A security header is a setting that tells the browser how to behave. If the page has nothing sensitive to click, most programs do not pay for it. Missing does not mean exploitable.</li>
+            <li>One slightly slow reply, once, is just noise. A <em>steady</em>, repeatable, large delay tied to one injected value is a real lead for time-based injection.</li>
+            <li>A 500 error is a lead, not proof of SQL injection. You must show your input broke the query. Look for an error that names SQL syntax. Or find a true/false or timing difference you can repeat.</li>
+            <li>Self-XSS means it only fires in your <em>own</em> browser console or account. You cannot send it to anyone else. Almost no program accepts this.</li>
+            <li>Clickjacking hides a real page under a fake one to trick a click. It only matters if the page does something sensitive. A missing header alone proves nothing.</li>
+            <li>Always search the program's existing reports and Hacktivity before you submit. Duplicates are the top reason a valid-looking bug gets closed with no pay.</li>
+          </ul>
+        </div>
+      </div>
+
+      <section class="section">
+        <h2>Report Template</h2>
+        <p>Copy this shape for every report. A clear report gets triaged in minutes. A vague one comes back with questions, and that slows everything down.</p>
+        <div class="code-block">
+          <div class="code-block-header"><span>report-template.md</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code># [Vuln class] in [specific endpoint/feature] allows [concrete impact]
+
+## Summary
+One or two sentences: what's broken and what an attacker gains.
+
+## Steps to Reproduce
+1. Log in as [role/account].
+2. Go to [exact URL/feature].
+3. [Exact action — include the raw request from Burp if relevant].
+4. Observe [exact result].
+
+## Proof of Concept
+- Screenshot / short screen recording attached.
+- Raw request + response (redact your own session token if needed).
+
+## Impact
+Who is affected, what they lose (data read/write, account takeover, etc.),
+and any realistic attack scenario (e.g. "any authenticated user can view
+any other user's invoices by changing one number in the URL").
+
+## Suggested Fix
+One or two lines — e.g. "check that the authenticated user owns this
+order_id server-side before returning it."</code></pre>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Reference Links</h2>
+        <ul class="ref-list">
+          <li><a href="https://www.hacker101.com/" target="_blank" rel="noopener">HackerOne — Hacker101 (free training + CTF)</a><span class="ref-source">HackerOne</span></li>
+          <li><a href="https://github.com/coffinxp" target="_blank" rel="noopener">coffinxp (LostSec) — recon-to-report methodology write-ups and tools</a><span class="ref-source">GitHub</span></li>
+          <li><a href="resources.html">See the full Resources page</a><span class="ref-source">VAPT_Notes</span></li>
+        </ul>
+      </section>
+      <section class="related-pages">
+        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid">
+          <a class="related-card" href="burp-suite-basics.html"><span>Burp Suite Explained Line-by-Line</span><svg class="icon"><use href="#icon-link"></use></svg></a>
+          <a class="related-card" href="resources.html"><span>Where To Learn More</span><svg class="icon"><use href="#icon-link"></use></svg></a>
+          <a class="related-card" href="../web/idor.html"><span>Insecure Direct Object Reference (IDOR)</span><svg class="icon"><use href="#icon-link"></use></svg></a>
+        </div>
+      </section>
+
+      <div class="mark-understood" data-page-id="methodology">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I've read this and know the order I should work in.</label>
+      </div>
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>

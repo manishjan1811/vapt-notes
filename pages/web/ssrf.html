@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>Server-Side Request Forgery (SSRF) — VAPT_Notes</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content">
+      <h1>Server-Side Request Forgery (SSRF) <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">Web App Vulns</span>
+        Last updated: 2026-11-29
+        <span class="meta-badges"><span class="badge sev-critical"><svg class="icon"><use href="#icon-danger"></use></svg><span class="badge-label">Severity:</span> Critical</span><span class="badge diff-advanced"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Advanced</span></span>
+      </p>
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">SSRF tricks a website's own server into visiting addresses for the attacker. That includes private places the attacker cannot reach alone.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Think of it like...</span><p>A receptionist who will phone any number you give them. You ask for the boss's private line, and they dial it from inside the building.</p></div>
+          <div class="simple-card example"><span class="simple-label">Real-life example</span><p>A site lets you set a profile picture from a web link. The attacker gives a private internal address instead. The server fetches it and shows the secret data.</p></div>
+          <div class="simple-card impact"><span class="simple-label">What can go wrong</span><p>Attackers can read private internal pages and steal cloud keys.</p></div>
+        </div>
+      </aside>
+
+      <section class="section">
+        <h2>How the Attack Happens</h2>
+        <ol class="flow">
+          <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Gives the site a special link instead of a normal one.</span></li>
+          <li class="flow-step who-app"><span class="flow-who">2. Website</span><span class="flow-what">Its server opens that link on the attacker's behalf.</span></li>
+          <li class="flow-step who-app"><span class="flow-who">3. Internal system</span><span class="flow-what">A private system behind the firewall answers the server.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">4. Result</span><span class="flow-what">The attacker reads secrets they could never reach directly.</span></li>
+        </ol>
+      </section>
+
+      <div class="quick-ref">
+        <div class="quick-ref-title"><svg class="icon"><use href="#icon-key"></use></svg> Remember These 4 Things</div>
+        <ul><li><svg class="icon"><use href="#icon-tip"></use></svg><span>SSRF makes the server fetch internal or cloud addresses it should never reach for you.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>The cloud metadata address <code>169.254.169.254</code> is the top target. It often hands over cloud login keys.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Simple block lists get bypassed with redirects, tricky IPs, and DNS tricks.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Any feature that fetches a link for you (webhooks, PDF makers, image previews) is worth testing.</span></li></ul>
+      </div>
+
+
+      <section class="section">
+        <h2>Explanation</h2>
+        <p>
+          SSRF happens when an app fetches a link that you partly control. The app does not check
+          where that link actually goes. So you can force the server to visit places it should
+          never reach. That includes internal-only systems and cloud services meant only for the
+          server itself.
+        </p>
+      </section>
+        <div class="callout warning">
+          <svg class="icon"><use href="#icon-warning"></use></svg>
+          <div class="callout-body"><span class="callout-title">Allowlists beat blocklists</span><p>A list of "bad" hosts is almost always easy to get around. Tricks like odd IP formats, open redirects, or DNS rebinding slip past it. A good fix uses an allowlist instead. It permits only known-safe hosts. It checks this at the network level, not just in the app's code.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>How It Works</h2>
+        <p>
+          Common weak spots include a "fetch URL for preview" feature and a webhook setup field.
+          Also watch a PDF or image tool that loads remote files. An "import from URL" button
+          and a chat app's link preview are weak spots too. The damage gets much worse on cloud
+          servers. There, SSRF can reach the instance metadata service (IMDS). That service hands
+          out short-term cloud login keys. This SSRF-to-cloud-takeover path has caused several
+          real breaches.
+        </p>
+      </section>
+
+      <section class="section">
+        <h2>Step-by-Step: How To Test For It</h2>
+        <ol class="workflow-steps">
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Find any feature that fetches a link for you</span>
+              <p>Look for a webhook field, an "import from URL" button, a PDF maker, or a link-preview feature. In each case, the server fetches the link, not your browser.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">First confirm the request really arrives, using your own server</span>
+              <p>Point the field at a server you control, such as a webhook.site-style listener. If you see no hit, work out why first. Maybe the feature does not fetch server-side. Maybe it is already blocking you.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Then point it at internal targets</span>
+              <p>Try <code>http://127.0.0.1</code> and the cloud metadata address <code>http://169.254.169.254/latest/meta-data/</code>. Also try internal host names only the app can reach.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Try bypass tricks if it gets filtered</span>
+              <p>If those get blocked, try other forms. Use <code>http://127.1</code>, the decimal form <code>http://2130706433</code>, DNS rebinding, or an open redirect like <code>http://attacker.com/redirect-to-internal</code>.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Confirm the real damage</span>
+              <p>Just connecting is not enough to call it a bug. Show that you can read something sensitive back. Examples are metadata login keys or an internal admin page's title.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section">
+        <h2>Example Payloads</h2>
+        <div class="code-block">
+          <div class="code-block-header"><span>Cloud metadata endpoint (well-known test target used industry-wide in SSRF docs)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>http://169.254.169.254/latest/meta-data/</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Internal loopback probe via a URL-fetch param</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>&lt;TARGET_URL&gt;/fetch?url=http://127.0.0.1:80/</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Internal service name probe</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>&lt;TARGET_URL&gt;/proxy?url=http://internal-service.local/</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>file:// scheme probe (local file read via SSRF sink)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>&lt;TARGET_URL&gt;/fetch?url=file:///etc/passwd</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>DNS rebinding / redirect bypass pattern</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>http://&lt;ATTACKER_CONTROLLED_DOMAIN&gt;/redirect-to-internal</code></pre>
+        </div>
+        <p>The <a href="../../workspace.html">Workspace</a> generator fills these in with your target URL.</p>
+      </section>
+
+      <section class="section">
+        <h2>Burp Suite Walkthrough: Reaching Cloud Metadata via an Avatar URL</h2>
+        <p>This "set profile picture from a URL" feature fetches the image on the server and returns it. Pointing it at the cloud metadata address instead leaks cloud role info:</p>
+        <div class="burp-walkthrough">
+          <div>
+            <div class="burp-panel-header is-request"><svg class="icon"><use href="#icon-request"></use></svg> Request: avatar URL pointed at the metadata service</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>POST /api/avatar HTTP/1.1
+Host: app.example.com
+Content-Type: application/json
+Cookie: session_id=validsessiontoken
+
+{"image_url":"http://169.254.169.254/latest/meta-data/iam/security-credentials/"}</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">image_url field</span><span class="bwhat">The app expects a link to a picture. But nothing stops you putting any URL at all. The server fetches whatever is put here, from wherever it can reach.</span></li>
+              <li><span class="bkey">169.254.169.254</span><span class="bwhat">Every major cloud provider reserves this address for the instance metadata service (IMDS). Only that one server can normally reach it. So reaching it from an outside request proves SSRF.</span></li>
+            </ul>
+          </div>
+          <div>
+            <div class="burp-panel-header is-response"><svg class="icon"><use href="#icon-response"></use></svg> Response: the fetched metadata content comes back</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw response</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"avatar_fetch_result":"app-prod-ec2-role"}</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">200 OK with body content</span><span class="bwhat">Just getting a reply is not proof on its own. The real proof is a <code>200</code> whose body holds fetched content, here the cloud role name. Connecting alone would not be enough.</span></li>
+              <li><span class="bkey">"app-prod-ec2-role"</span><span class="bwhat">This is the name of the cloud role attached to the server. A follow-up request to the same path plus <code>/app-prod-ec2-role</code> would return real temporary AWS keys for that role. This one leaked name is the first step toward full cloud takeover.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Different On Different Tech Stacks</h2>
+        <div class="stack-grid">
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Any cloud-hosted stack</div>
+            <p>The <code>169.254.169.254</code> metadata address exists on AWS, GCP, and Azure alike. So this risk is not tied to one language. Any server-side fetch feature on any cloud app can reach it.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Node.js</div>
+            <p><code>axios</code> and <code>node-fetch</code> both follow redirects by default. A filter often checks only the link you submitted. It never checks where a redirect finally leads. That gap is a common cause of SSRF bypasses in Node apps.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Java</div>
+            <p>Apache HttpClient and similar Java libraries also follow redirects by default. This creates the same bypass as Node. A check that runs once, before the redirect, never checks the final destination.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> PHP / Serverless</div>
+            <p>PHP's <code>file_get_contents($url)</code> and cURL will fetch any scheme and host given to them, unless the app restricts it. Serverless is different. AWS Lambda has no metadata service. Its cloud keys sit in environment variables instead. So an SSRF that can read <code>file:///proc/self/environ</code> can leak them.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Detection Tips</h2>
+        <table class="detect-table">
+          <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
+          <tbody>
+            <tr><td>Out-of-band callback</td><td>Point the field at a listener you control, like a request-bin service, and watch for a hit.</td></tr>
+            <tr><td>Response timing/content</td><td>Different reply times or sizes for reachable versus unreachable internal hosts can confirm blind SSRF.</td></tr>
+            <tr><td>Metadata leakage</td><td>If the app ever shows fetched content back, try the cloud metadata URL and look for login-key data.</td></tr>
+            <tr><td>Automated</td><td>Use <code>nuclei -tags ssrf</code>, or fuzz any "url", "callback", "webhook" or "import" field by hand.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="section">
+        <h2>Common WAF/Filter Bypasses</h2>
+        <ul>
+          <li>Other ways to write <code>127.0.0.1</code>: decimal (<code>2130706433</code>), octal, or hex (<code>0x7f000001</code>)</li>
+          <li>IPv6 loopback form: <code>[::1]</code></li>
+          <li>DNS rebinding — the domain shows a safe IP at check time, then an internal IP later</li>
+          <li>Open redirect chaining — redirect through a trusted domain to an internal target</li>
+          <li>URL parser confusion: <code>http://allowed-host@internal-host/</code>, backslashes, or extra slashes</li>
+        </ul>
+      </section>
+        <div class="callout danger">
+          <svg class="icon"><use href="#icon-danger"></use></svg>
+          <div class="callout-body"><span class="callout-title">Metadata access often means full cloud takeover</span><p>On AWS, GCP or Azure, SSRF can reach the metadata service. That can hand over short-lived cloud login keys. The damage then spreads to every resource that role can touch. That is often far beyond the original weak app.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>Remediation Guidance</h2>
+        <ul>
+          <li>Allowlist the exact hosts and schemes you trust. Deny everything else by default.</li>
+          <li>Turn off URL schemes you do not use, like <code>file://</code>, <code>gopher://</code>, and <code>dict://</code>, in your HTTP client.</li>
+          <li>Use network rules so the app server cannot reach the metadata service or internal admin pages. For example, use IMDSv2 with a hop limit on AWS.</li>
+          <li>Look up the domain once and check that exact IP before connecting. This avoids DNS rebinding tricks.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Reference Links</h2>
+        <ul class="ref-list">
+          <li><a href="https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/" target="_blank" rel="noopener">OWASP Top 10 — A10:2021 SSRF</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://portswigger.net/web-security/ssrf" target="_blank" rel="noopener">PortSwigger — SSRF Academy</a><span class="ref-source">PortSwigger</span></li>
+          <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2021-21973" target="_blank" rel="noopener">CVE-2021-21973 — VMware vCenter Server plugin SSRF</a><span class="ref-source">NVD</span></li>
+        </ul>
+      </section>
+      <section class="related-pages">
+        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="../cloud/aws-s3-iam.html"><span>AWS S3 & IAM Misconfigurations</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../cloud/docker.html"><span>Docker Misconfigurations</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../api/rest-api-flaws.html"><span>REST API Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+      </section>
+
+      <div class="mark-understood" data-page-id="ssrf">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I've read this and understand how to test for SSRF.</label>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>

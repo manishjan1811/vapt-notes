@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>JWT Attacks — VAPT_Notes</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content">
+      <h1>JWT Attacks <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">API Security</span>
+        Last updated: 2026-11-29
+        <span class="meta-badges"><span class="badge sev-high"><svg class="icon"><use href="#icon-warning"></use></svg><span class="badge-label">Severity:</span> High</span><span class="badge diff-intermediate"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Intermediate</span></span>
+      </p>
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">A JWT is a digital ID card a site gives you after you log in. JWT attacks forge or change that card.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Think of it like...</span><p>A signed pass. If the guard stops checking the signature, anyone can write "admin" on their pass.</p></div>
+          <div class="simple-card example"><span class="simple-label">Real-life example</span><p>The attacker changes "role: user" to "role: admin" inside their token and removes the signature. A weak server accepts it.</p></div>
+          <div class="simple-card impact"><span class="simple-label">What can go wrong</span><p>Attackers can become any user, including an admin.</p></div>
+        </div>
+      </aside>
+
+      <section class="section">
+        <h2>How the Attack Happens</h2>
+        <ol class="flow">
+          <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Logs in and receives a token.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">2. Attacker</span><span class="flow-what">Edits the token and removes the signature.</span></li>
+          <li class="flow-step who-app"><span class="flow-who">3. Website</span><span class="flow-what">Does not check the signature.</span></li>
+          <li class="flow-step who-safe"><span class="flow-who">4. Result</span><span class="flow-what">Attacker is treated as admin.</span></li>
+        </ol>
+      </section>
+
+      <div class="quick-ref">
+        <div class="quick-ref-title"><svg class="icon"><use href="#icon-key"></use></svg> Remember These 4 Things</div>
+        <ul><li><svg class="icon"><use href="#icon-tip"></use></svg><span>A JWT attack usually means the server skips checking the signature.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Watch for "alg: none", algorithm swaps, and weak secrets.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>A token's data is just encoded, not encrypted. Anyone can read it.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>A valid signature on a token that should be dead is still a bug.</span></li></ul>
+      </div>
+
+
+      <section class="section">
+        <h2>Explanation</h2>
+        <p>
+          JSON Web Tokens, or JWTs, are used to prove who you are after login.
+          Most real bugs do not come from the JWT idea itself. They come from
+          mistakes when a site builds it.
+        </p>
+        <p>Common mistakes:</p>
+        <ul>
+          <li>Trusting the algorithm name the token itself claims</li>
+          <li>Using a weak or default signing secret</li>
+          <li>Skipping the signature check completely</li>
+        </ul>
+      </section>
+        <div class="callout tip">
+          <svg class="icon"><use href="#icon-tip"></use></svg>
+          <div class="callout-body"><span class="callout-title">Always decode before you attack</span><p>Paste the token into a base64 or JWT decoder first. Look at the <code>alg</code> header and the data inside. This tells you fast which attack to try: "alg: none", swapping the algorithm, or guessing a weak secret.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>How It Works</h2>
+        <ul>
+          <li><strong>alg:none</strong> — some libraries accept a token with <code>"alg":"none"</code> and no signature. They skip the check completely.</li>
+          <li><strong>Algorithm swap (RS256 to HS256)</strong> — the server may check the token using its own public key as a shared secret. An attacker who knows that key can then forge a valid token.</li>
+          <li><strong>Weak secret</strong> — a short or guessable HS256 secret can be cracked offline.</li>
+          <li><strong>kid header injection</strong> — the <code>kid</code> (key ID) header sometimes builds a file path or database query. An attacker can abuse this to point the check at their own key.</li>
+          <li><strong>jku/x5u header abuse</strong> — the attacker points the key-fetch address at their own server.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Step-by-Step: How To Test For It</h2>
+        <ol class="workflow-steps">
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Grab a valid token and decode it</span>
+              <p>Log in normally. Copy the JWT from the <code>Authorization: Bearer ...</code> header of any logged-in request. Paste it into Burp's Decoder, or jwt.io. It is just three Base64 blobs joined by dots: header, payload, and signature.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Read the payload</span>
+              <p>Note every field: the user ID, the role, and the expiry time (<code>exp</code>). This tells you what an attacker would gain by faking the token.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Test <code>alg: none</code></span>
+              <p>Edit the header to <code>{"alg":"none"}</code>. Re-encode it. Keep the payload the same. Send the token with an empty signature: just a trailing dot, nothing after it. Some libraries still accept this. They skip the check once they see <code>none</code>.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Test algorithm swap (RS256 &rarr; HS256)</span>
+              <p>If the server signs with RS256, a public and private key pair, try signing the token as HS256 instead. Use the server's own public key as the secret. Some weak servers trust whatever algorithm the token claims, not the one they actually set up.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check the basics</span>
+              <p>If neither trick works, go back to basics. Does an expired token still get accepted? Does changing one character of the signature still pass? Both checks are quick. Testers often skip them while chasing fancier attacks.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section">
+        <h2>Example Payloads</h2>
+        <div class="code-block">
+          <div class="code-block-header"><span>alg:none header (base64url, unsigned)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>{"typ":"JWT","alg":"none"}</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>jwt_tool — alg:none test</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>python3 jwt_tool.py &lt;JWT_TOKEN&gt; -X a</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>jwt_tool — RS256-&gt;HS256 confusion attack</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>python3 jwt_tool.py &lt;JWT_TOKEN&gt; -X k -pk &lt;PUBLIC_KEY_FILE&gt;</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Offline HMAC secret brute force (hashcat)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>hashcat -a 0 -m 16500 &lt;JWT_TOKEN&gt; /usr/share/wordlists/&lt;WORDLIST&gt;.txt</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>kid path traversal probe</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>{"typ":"JWT","alg":"HS256","kid":"../../../../dev/null"}</code></pre>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Burp Suite Walkthrough: Escalating Privilege With <code>alg:none</code></h2>
+        <p>This endpoint should only show billing data to admins. First, a normal signed user token gets correctly denied.</p>
+        <div class="burp-walkthrough">
+          <div>
+            <div class="burp-panel-header is-request"><svg class="icon"><use href="#icon-request"></use></svg> Request #1 — normal request (valid RS256 signature, role: user)</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>GET /api/account/billing-history HTTP/1.1
+Host: api.example.com
+Authorization: Bearer eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1c3JfMTAwMiIsInJvbGUiOiJ1c2VyIiwiZXhwIjoxNzMwMDAwMDAwfQ.VGhpc0lzQVZhbGlkUlMyNTZTaWduYXR1cmVCeXRlcw</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">header: alg RS256</span><span class="bwhat">The decoded header is <code>{"alg":"RS256","typ":"JWT"}</code>. The server expects an RSA-signed token and checks it against a real signature.</span></li>
+              <li><span class="bkey">payload: role user</span><span class="bwhat">The decoded payload is <code>{"sub":"usr_1002","role":"user","exp":1730000000}</code>. This is a normal account, correctly denied access. The reply (not shown) is <code>403 Forbidden</code>.</span></li>
+            </ul>
+          </div>
+          <div>
+            <div class="burp-panel-header is-request"><svg class="icon"><use href="#icon-request"></use></svg> Request #2 — same request, Repeater-edited</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>GET /api/account/billing-history HTTP/1.1
+Host: api.example.com
+Authorization: Bearer eyJhbGciOiJub25lIiwidHlwIjoiSldUIn0.eyJzdWIiOiJ1c3JfMTAwMiIsInJvbGUiOiJhZG1pbiIsImV4cCI6MTczMDAwMDAwMH0.</code></pre>
+            </div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw response</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"sub":"usr_1002","role":"admin","billing_history":[{"amount":4800,"desc":"enterprise plan"}]}</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">header: alg none</span><span class="bwhat">Changed from <code>RS256</code> to <code>{"alg":"none","typ":"JWT"}</code>. This tells a weak library to skip the signature check altogether.</span></li>
+              <li><span class="bkey">payload: role admin</span><span class="bwhat">Changed from <code>"user"</code> to <code>"admin"</code>. This is the actual gain the attacker wants.</span></li>
+              <li><span class="bkey">signature: removed</span><span class="bwhat">The third part is empty: just a trailing dot, nothing after it. On a properly checked token, editing the <code>role</code> alone would break the signature and get rejected. The real bug is that the server accepted a token with no signature at all. It never checked if anything was genuine. So every claim, including the fake role, was trusted for free.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Different On Different Tech Stacks</h2>
+        <div class="stack-grid">
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Node.js</div>
+            <p>The <code>jsonwebtoken</code> library has had real past bugs around <code>alg:none</code> and signature checks. Never assume a modern-looking Node app is safe by default. Check the exact package version against known advisories.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Java</div>
+            <p><code>jjwt</code> and Spring Security OAuth have also had algorithm-swap bugs in the same family. The mistake is always the same: trusting the <code>alg</code> the token claims, instead of what the server actually set up for that key.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Python</div>
+            <p>PyJWT makes you pass an <code>algorithms=[...]</code> allowed list when decoding. A server might instead let the token's own <code>alg</code> header decide the check. That is the real root cause of this whole bug, in any language.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Any stack — weak HMAC secret</div>
+            <p>If the server signs with HS256 and the secret is short or guessable, it can be cracked offline. You just need one valid token to test against. Try it with Burp Intruder and a wordlist, once you can tell a valid signature from a bad one.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Detection Tips</h2>
+        <table class="detect-table">
+          <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
+          <tbody>
+            <tr><td>Header inspection</td><td>Decode the JWT header. Check the <code>alg</code>, <code>kid</code>, and <code>jku</code>/<code>x5u</code> fields. Each is a weak spot.</td></tr>
+            <tr><td>Verification check</td><td>Does the app still accept the token if you remove the signature or set <code>alg:none</code>?</td></tr>
+            <tr><td>Key confusion</td><td>If the app uses RS256 and shows a public key, like at <code>/jwks.json</code>, try forging an HS256 token with that key.</td></tr>
+            <tr><td>Automated</td><td>Use <code>jwt_tool</code>'s full scan mode, or Burp's JWT Editor extension.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="section">
+        <h2>Common WAF/Filter Bypasses</h2>
+        <ul>
+          <li>Changing the case of the algorithm name: <code>"alg":"NONE"</code>, or adding trailing spaces like <code>"none "</code></li>
+          <li>Mixed-case or duplicate headers, to confuse the checking code</li>
+          <li>Re-encoding the token with extra spaces or newlines in the JSON first</li>
+        </ul>
+      </section>
+        <div class="callout danger">
+          <svg class="icon"><use href="#icon-danger"></use></svg>
+          <div class="callout-body"><span class="callout-title">The RS256-to-HS256 swap needs the real public key</span><p>This attack only works if you can get the server's real RSA public key. It is often exposed through a JWKS address, or embedded in client code. Without the real key, this path is a dead end. Do not waste time on it until you confirm the key is reachable.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>Remediation Guidance</h2>
+        <ul>
+          <li>Set an allowed algorithm on the server side. Never trust the token's own <code>alg</code> header.</li>
+          <li>Use strong, random secrets (256-bit or more) for HMAC, or proper key pairs like RS256 or ES256.</li>
+          <li>Check <code>kid</code>, <code>jku</code>, and <code>x5u</code> against a strict allowed list. Do not use them to fetch keys freely.</li>
+          <li>Keep tokens short-lived. Support revoking them, with a denylist or short expiry plus refresh tokens.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Reference Links</h2>
+        <ul class="ref-list">
+          <li><a href="https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_Cheat_Sheet.html" target="_blank" rel="noopener">OWASP — JSON Web Token Cheat Sheet</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://portswigger.net/web-security/jwt" target="_blank" rel="noopener">PortSwigger — JWT Attacks Academy</a><span class="ref-source">PortSwigger</span></li>
+          <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2015-9235" target="_blank" rel="noopener">CVE-2015-9235 — jsonwebtoken (before 4.2.2) RS256-to-HS256 algorithm-confusion bypass</a><span class="ref-source">NVD</span></li>
+        </ul>
+      </section>
+      <section class="related-pages">
+        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="../web/auth-bypass.html"><span>Authentication Bypass</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../web/session-flaws.html"><span>Session Management Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="rest-api-flaws.html"><span>REST API Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+      </section>
+
+      <div class="mark-understood" data-page-id="jwt">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I've read this and understand how to test for JWT attacks.</label>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>

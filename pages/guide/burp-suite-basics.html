@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>Burp Suite Explained Line-by-Line — VAPT_Notes</title>
+<meta name="description" content="What Burp Suite actually is, how to set it up, and a full line-by-line explanation of a real HTTP request and response — every header, every status code, in plain language." />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content">
+      <h1>Burp Suite Explained Line-by-Line <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">Learning Path</span>
+        Last updated: 2026-11-29
+        <span class="meta-badges"><span class="badge diff-beginner"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Beginner</span></span>
+      </p>
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">Burp Suite is a free tool that sits between your browser and a website. It lets you see, pause and change every message.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Think of it like...</span><p>A post-office clerk who opens each letter, lets you read it, and lets you change it before it goes on.</p></div>
+          <div class="simple-card example"><span class="simple-label">Real-life example</span><p>You click "buy" in a shop. Burp catches that message first. You change the price. Then you send it on.</p></div>
+          <div class="simple-card impact"><span class="simple-label">What can go wrong</span><p>Testing a site without permission can be illegal. Always check the rules first.</p></div>
+        </div>
+      </aside>
+
+      <section class="section">
+        <h2>How the Traffic Flows</h2>
+        <ol class="flow">
+          <li class="flow-step who-victim"><span class="flow-who">1. Your browser</span><span class="flow-what">Sends a request to the website.</span></li>
+          <li class="flow-step who-safe"><span class="flow-who">2. Burp</span><span class="flow-what">Catches the request. You can read it and edit it.</span></li>
+          <li class="flow-step who-app"><span class="flow-who">3. The website</span><span class="flow-what">Receives the request and works out a reply.</span></li>
+          <li class="flow-step who-safe"><span class="flow-who">4. Burp again</span><span class="flow-what">The website replies. Burp catches the reply too.</span></li>
+          <li class="flow-step who-victim"><span class="flow-who">5. Your browser</span><span class="flow-what">Shows you the page.</span></li>
+        </ol>
+      </section>
+
+      <div class="quick-ref">
+        <div class="quick-ref-title"><svg class="icon"><use href="#icon-key"></use></svg> TL;DR &mdash; Quick Reference</div>
+        <ul>
+          <li><svg class="icon"><use href="#icon-tip"></use></svg><span>Burp Suite is a <strong>proxy</strong>. A proxy is a middleman app between your browser and the website. It lets you see, pause and edit every request before it leaves your computer.</span></li>
+          <li><svg class="icon"><use href="#icon-tip"></use></svg><span>A request is just text. It has a method, a path, some headers, a blank line, and sometimes a body. Headers are small labelled notes about the message. A response has the same shape. It has a status code, headers, a blank line and a body.</span></li>
+          <li><svg class="icon"><use href="#icon-tip"></use></svg><span>You will spend 90% of your time in two tabs. <strong>Proxy &gt; HTTP history</strong> shows you everything. <strong>Repeater</strong> resends one request again and again, with small changes.</span></li>
+          <li><svg class="icon"><use href="#icon-tip"></use></svg><span>You do not need to memorize every header. You need to know the 15–20 that show up all the time. This page explains them on one real example.</span></li>
+        </ul>
+      </div>
+
+      <section class="section">
+        <h2>What Burp Suite Actually Is</h2>
+        <p>
+          Normally your browser talks straight to a website. You click something. The browser builds a
+          request and sends it. Then it shows you the response. Burp Suite sits in the middle of that
+          conversation. You tell your browser to send everything to Burp first. That is the proxy setting.
+          Burp shows you the request on your screen. Only when you say so does it forward the request to
+          the real website. The response comes back the same way: website → Burp → your screen →
+          (you approve) → your browser.
+        </p>
+        <p>
+          That is the whole idea. Everything else is just a different way to look at, or replay, the
+          requests you already caught. That includes Repeater, Intruder, Scanner and Decoder.
+        </p>
+        <div class="callout tip">
+          <svg class="icon"><use href="#icon-tip"></use></svg>
+          <div class="callout-body"><span class="callout-title">Why HTTPS still works through a proxy</span><p>HTTPS is the locked, encrypted kind of web traffic. Burp makes its own "fake" certificate for every HTTPS site you visit. It signs each one with its own root certificate, called Burp's CA. Your browser only trusts these fake certificates if you install Burp's CA certificate once, during setup. That is why the first setup step is always "install the Burp CA cert." Without it, you get certificate warnings all the time.</p></div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Step-by-Step: Getting It Running</h2>
+        <ol class="workflow-steps">
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Install Burp Suite Community Edition</span>
+              <p>It is free, from PortSwigger's website. The paid "Professional" edition only adds an automated scanner and a few time-savers. Everything on this page works the same in the free Community Edition.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Point your browser at Burp's proxy</span>
+              <p>Burp listens on <code>127.0.0.1:8080</code> by default. That address means your own computer. You have two choices. You can set a manual proxy in your OS or browser to that address and port. Or, much easier, install the <strong>FoxyProxy</strong> browser extension. It lets you flip a switch to send traffic through Burp only when you want.</p>
+              <span class="step-why"><strong>Why:</strong> Without this, your browser talks straight to the site and Burp sees nothing.</span>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Install Burp's CA certificate</span>
+              <p>Turn the proxy on. Visit <code>http://burpsuite</code> (or <code>http://burp</code>) in your browser. Download the CA certificate. Import it into your browser or OS as a <em>trusted root</em>. Do this once per browser profile.</p>
+              <span class="step-why"><strong>Why:</strong> This fixes the "Your connection is not private" warning on every HTTPS site, as explained above.</span>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Browse normally and watch Proxy &gt; HTTP history fill up</span>
+              <p>Every page load, every click and every background API call now shows up as a row. An API call is a request the page makes behind the scenes. Each row shows the method, URL, status code and response length. Click any row to see the full request and response.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Send an interesting request to Repeater</span>
+              <p>Right-click any request and choose <strong>Send to Repeater</strong>. Or press <kbd>Ctrl/Cmd+R</kbd>. Repeater parks that one request in its own tab. You can edit it and press <strong>Send</strong> as often as you like. You compare the responses side by side. Almost all manual testing happens here.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section">
+        <h2>A Real Request, Explained Line by Line</h2>
+        <p>
+          Below is what Burp shows you after you log into a typical web app and open one item.
+          Nothing here is simplified. This is the real shape of almost every HTTP request you
+          will read in Burp.
+        </p>
+
+        <div class="burp-walkthrough">
+          <div>
+            <div class="burp-panel-header is-request"><svg class="icon"><use href="#icon-request"></use></svg> Request — Proxy / HTTP history / Repeater</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>GET /api/v1/orders/4471?include=invoice HTTP/1.1
+Host: shop.example.com
+User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) Gecko/20100101 Firefox/131.0
+Accept: application/json, text/plain, */*
+Accept-Language: en-US,en;q=0.5
+Accept-Encoding: gzip, deflate, br
+Referer: https://shop.example.com/account/orders
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1aWQiOjExMDJ9.ab12cd
+Cookie: session_id=9f8e7d6c5b4a3210; theme=dark
+Origin: https://shop.example.com
+Connection: keep-alive</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">GET /api/v1/orders/4471...</span><span class="bwhat">The <strong>request line</strong>. It holds the method, the path, a query string and the HTTP version. <code>GET</code> means "give me data" and has no body. The query string here is <code>?include=invoice</code>. The number <code>4471</code> is an object ID. You change a value like this by one digit when you test IDOR.</span></li>
+              <li><span class="bkey">Host</span><span class="bwhat">Which website this request is for. One server can host many sites. It reads this line to know which one you mean.</span></li>
+              <li><span class="bkey">User-Agent</span><span class="bwhat">Names your browser and OS. Attackers sometimes change it to look like a mobile app or a bot. They also change it to dodge a filter that blocks one specific User-Agent string.</span></li>
+              <li><span class="bkey">Accept</span><span class="bwhat">The format you want back. Here it is JSON, a plain-text data format. Changing this can sometimes make an API reply in a different, less-filtered format.</span></li>
+              <li><span class="bkey">Accept-Language / Accept-Encoding</span><span class="bwhat">Your language choice, and "I can decompress gzip or brotli" (squashed data). This is routine browser housekeeping. It is rarely important for security.</span></li>
+              <li><span class="bkey">Referer</span><span class="bwhat">The page you clicked a link from. Some apps wrongly use this to decide who gets access. It is easy to fake in Repeater. That is how some auth-bypass bugs are found.</span></li>
+              <li><span class="bkey">Authorization: Bearer ...</span><span class="bwhat">A <strong>JWT</strong> (JSON Web Token). It proves who you are logged in as. A server usually checks who you are in two places. This is one of them. See <a href="../api/jwt.html">JWT Attacks</a>.</span></li>
+              <li><span class="bkey">Cookie</span><span class="bwhat">The other common place your identity lives. It holds a session ID that the server looks up. Suppose an app accepts an <em>old</em> cookie or an old JWT after you log out. That is a <a href="../web/session-flaws.html">session flaw</a>.</span></li>
+              <li><span class="bkey">Origin</span><span class="bwhat">Which site's JavaScript made this request. The server checks this, along with CORS headers in the reply. CORS is the rulebook for sharing data between sites. Together they decide if a browser may read the response. This is central to <a href="../web/csrf.html">CSRF</a> and CORS misconfig bugs.</span></li>
+              <li><span class="bkey">Connection</span><span class="bwhat">Housekeeping. It says "keep this TCP connection open for more requests." That saves reconnecting each time.</span></li>
+            </ul>
+          </div>
+
+          <div>
+            <div class="burp-panel-header is-response"><svg class="icon"><use href="#icon-response"></use></svg> Response — same request, Burp's Response pane</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw response</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>HTTP/1.1 200 OK
+Date: Fri, 02 Oct 2026 10:14:02 GMT
+Server: nginx/1.24.0
+Content-Type: application/json; charset=utf-8
+Content-Length: 318
+Cache-Control: no-store
+Set-Cookie: session_id=9f8e7d6c5b4a3210; Path=/; HttpOnly
+Access-Control-Allow-Origin: *
+X-Frame-Options: SAMEORIGIN
+Content-Security-Policy: default-src 'self'
+
+{"id":4471,"user_id":1102,"total":249.00,"invoice_url":"/files/inv_4471.pdf"}</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">HTTP/1.1 200 OK</span><span class="bwhat">The <strong>status line</strong>. <code>200</code> means "success, here is your data." See the status-code table below. The three digits matter more than the words next to them.</span></li>
+              <li><span class="bkey">Server</span><span class="bwhat">The software and version running the site. Here it is <code>nginx/1.24.0</code>. That is free recon for an attacker, who can look up known CVEs (public bug IDs) for that exact version. Good practice is to hide or shorten this header. A very detailed one is itself a small finding.</span></li>
+              <li><span class="bkey">Content-Type</span><span class="bwhat">Tells your browser how to read the body. Here it is JSON. Suppose it says <code>text/html</code> and the body holds text an attacker controls. That is a strong XSS signal.</span></li>
+              <li><span class="bkey">Content-Length</span><span class="bwhat">The size of the body in bytes. Watch it in Intruder. A sudden change in length across many requests often points to the one input that behaved differently.</span></li>
+              <li><span class="bkey">Cache-Control: no-store</span><span class="bwhat">Tells browsers and proxies not to save this response. Private, per-user replies <em>must</em> set this. This one holds someone's order. Without it, a shared or misconfigured cache could leak one user's data to another.</span></li>
+              <li><span class="bkey">Set-Cookie</span><span class="bwhat">The server gives you a cookie, or refreshes it. Check for three flags. <code>HttpOnly</code> means JavaScript cannot read it. That blocks cookie theft through XSS. <code>Secure</code> means it is only sent over HTTPS. <code>SameSite</code> controls whether it is sent on cross-site requests. That matters a lot for CSRF. This example is <strong>missing <code>Secure</code> and <code>SameSite</code></strong>. Flag that.</span></li>
+              <li><span class="bkey">Access-Control-Allow-Origin: *</span><span class="bwhat">A CORS header that says "any website's JavaScript may read this response." Browsers only allow this for requests sent without cookies or other login data. They never share a cookie-authenticated reply when this is <code>*</code>. This request also uses a Bearer token, which another site cannot add. So <code>*</code> here is not exploitable on its own. The dangerous version is a server that copies the request's <code>Origin</code> into this header and also sends <code>Access-Control-Allow-Credentials: true</code>. Then any site can read a logged-in victim's data.</span></li>
+              <li><span class="bkey">X-Frame-Options</span><span class="bwhat"><code>SAMEORIGIN</code> stops other sites from embedding this page in an <code>&lt;iframe&gt;</code>. An iframe is a page shown inside another page. This is the classic defense against clickjacking.</span></li>
+              <li><span class="bkey">Content-Security-Policy</span><span class="bwhat">A whitelist of where scripts and styles may load from. <code>default-src 'self'</code> is a fair baseline. In a real CSP, look for <code>unsafe-inline</code> or <code>unsafe-eval</code>. Those two phrases mean the XSS protection is much weaker than it looks.</span></li>
+              <li><span class="bkey">body: {"id":4471,"user_id":1102,...}</span><span class="bwhat">The actual data. Note that <code>user_id</code> is visible. Change <code>4471</code> in the request path to <code>4472</code>. Does <code>user_id</code> change, while the server still returns <code>200</code>? If so, that is IDOR. See <a href="../web/idor.html">IDOR</a>.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>HTTP Status Codes — What Each Range Actually Means</h2>
+        <table class="detect-table">
+          <thead><tr><th>Code</th><th>What it means for you as a tester</th></tr></thead>
+          <tbody>
+            <tr><td>200 OK</td><td>The request worked, and the body has your data. Compare every other response against this one.</td></tr>
+            <tr><td>204 No Content</td><td>It worked, with no body. This is common for a successful <code>DELETE</code> or <code>PUT</code>.</td></tr>
+            <tr><td>301 / 302</td><td>A redirect. Check the <code>Location</code> header. If it is built from user input, such as a <code>?next=</code> parameter, you may have an open redirect.</td></tr>
+            <tr><td>400 Bad Request</td><td>The server rejected the shape of your request. This is often your first sign that it checks that parameter on the server.</td></tr>
+            <tr><td>401 Unauthorized</td><td>You are not logged in at all. The token or cookie is missing or invalid.</td></tr>
+            <tr><td>403 Forbidden</td><td>You <em>are</em> logged in, but you may not do this thing. 401 versus 403 tells you if you are testing authentication or authorization.</td></tr>
+            <tr><td>404 Not Found</td><td>Be careful. Some apps return 404 instead of 403 for objects you may not see. That hides the fact that the object exists. A 404 that appears for only <em>some</em> IDs, not all invalid ones, can leak information.</td></tr>
+            <tr><td>429 Too Many Requests</td><td>Rate limiting kicked in. Rate limiting caps how many requests you can send. Expect it when you fuzz with Intruder. If it never appears, there may be no rate limiting at all. Note that for login and OTP endpoints.</td></tr>
+            <tr><td>500 Internal Server Error</td><td>The server crashed on your input. Always look closer. A stack trace in the body can reveal the tech stack, file paths, or even a SQL error message. See <a href="../web/sqli.html">SQL Injection</a>.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="section">
+        <h2>Repeater &amp; Intruder, in Plain Words</h2>
+        <div class="stack-grid">
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-request"></use></svg> Repeater</div>
+            <p>One request, parked in a tab. You can edit any part of it. That could be a header, a cookie, an ID in the URL, or a field in the JSON body. Then you press Send. The response appears next to it. Do this again and again. It is manual and slow. It is also how most real bugs are found.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Intruder</div>
+            <p>Automates "try many values in this one spot." You mark a position in the request, such as the order ID. You give it a list of values, such as 1–5000 or a wordlist of usernames. You pick an attack type. <strong>Sniper</strong> tries one position at a time, and you will use it 95% of the time. Intruder then fires hundreds of requests. You watch for a response that looks different. A different status code, length or timing is the clue.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-book"></use></svg> Decoder</div>
+            <p>Encodes and decodes Base64 (data written as plain letters), URL-encoding, HTML entities and hashes. You will use it all the time. Use it to peek inside a JWT, which is just three Base64 chunks split by dots. Use it to understand an encoded parameter.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-compass"></use></svg> Target / Site map</div>
+            <p>A tree of every URL Burp has seen for this host. It builds itself as you browse. Use it to spot an endpoint you forgot you visited. Or one that showed up only once in a JavaScript file.</p>
+          </div>
+        </div>
+      </section>
+
+      <div class="callout mistake">
+        <svg class="icon"><use href="#icon-flag"></use></svg>
+        <div class="callout-body"><span class="callout-title">Beginner mistake to avoid</span><p>Never point Intruder or Repeater at a target you have no permission to test. Do not run Intruder with a huge wordlist against a login or OTP (one-time code) endpoint. First check the program's rate-limit and brute-force rules. On some programs that alone can get you banned. The bug itself, no rate limiting, may still be real. You can report it. Use wording like "I observed this, I did not exploit it at scale."</p></div>
+      </div>
+
+      <section class="section">
+        <h2>Reference Links</h2>
+        <ul class="ref-list">
+          <li><a href="https://portswigger.net/burp/documentation/desktop" target="_blank" rel="noopener">PortSwigger — Burp Suite Desktop documentation</a><span class="ref-source">PortSwigger</span></li>
+          <li><a href="https://portswigger.net/web-security" target="_blank" rel="noopener">PortSwigger Web Security Academy — free, hands-on labs for every vuln class on this site</a><span class="ref-source">PortSwigger</span></li>
+          <li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Headers" target="_blank" rel="noopener">MDN — full HTTP headers reference</a><span class="ref-source">MDN</span></li>
+        </ul>
+      </section>
+      <section class="related-pages">
+        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid">
+          <a class="related-card" href="methodology.html"><span>Where Do I Even Start? (Hunting Methodology)</span><svg class="icon"><use href="#icon-link"></use></svg></a>
+          <a class="related-card" href="tech-stack-fingerprinting.html"><span>Spotting the Tech Stack</span><svg class="icon"><use href="#icon-link"></use></svg></a>
+          <a class="related-card" href="../web/idor.html"><span>Insecure Direct Object Reference (IDOR)</span><svg class="icon"><use href="#icon-link"></use></svg></a>
+        </div>
+      </section>
+
+      <div class="mark-understood" data-page-id="burp-suite-basics">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I've read this and understand how to read a Burp request/response.</label>
+      </div>
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>

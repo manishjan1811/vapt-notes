@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>Cross-Site Request Forgery (CSRF) — VAPT_Notes</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content">
+      <h1>Cross-Site Request Forgery (CSRF) <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">Web App Vulns</span>
+        Last updated: 2026-11-29
+        <span class="meta-badges"><span class="badge sev-medium"><svg class="icon"><use href="#icon-warning"></use></svg><span class="badge-label">Severity:</span> Medium</span><span class="badge diff-beginner"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Beginner</span></span>
+      </p>
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">CSRF tricks your browser into doing something on a website where you are logged in. You never know it happened.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Think of it like...</span><p>Your bank trusts any paper that carries your stamp. A trickster gets you to stamp a blank page that is really a money-transfer form.</p></div>
+          <div class="simple-card example"><span class="simple-label">Real-life example</span><p>You are logged in to your bank. You open a harmless-looking page. It secretly asks the bank to change your email. The bank thinks you asked.</p></div>
+          <div class="simple-card impact"><span class="simple-label">What can go wrong</span><p>Attackers can change your email or password, or move money, using your logged-in session.</p></div>
+        </div>
+      </aside>
+
+      <section class="section">
+        <h2>How the Attack Happens</h2>
+        <ol class="flow">
+          <li class="flow-step who-victim"><span class="flow-who">1. Victim</span><span class="flow-what">Is already logged in to a website.</span></li>
+          <li class="flow-step who-victim"><span class="flow-who">2. Victim</span><span class="flow-what">Opens a page the attacker made.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">3. Attacker's page</span><span class="flow-what">Secretly sends a request, with the victim's cookie attached.</span></li>
+          <li class="flow-step who-app"><span class="flow-who">4. Result</span><span class="flow-what">The site does the action, thinking the victim asked.</span></li>
+        </ol>
+      </section>
+
+      <div class="quick-ref">
+        <div class="quick-ref-title"><svg class="icon"><use href="#icon-key"></use></svg> Remember These 4 Things</div>
+        <ul><li><svg class="icon"><use href="#icon-tip"></use></svg><span>CSRF tricks a logged-in browser into sending a request the attacker built.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>It only matters for actions that change something, like saving or deleting. Plain reads are not at risk.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>A <code>SameSite</code> cookie setting plus a per-session CSRF token stops almost every attack.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Apps that only accept JSON are harder to attack this way, but not fully safe.</span></li></ul>
+      </div>
+
+
+      <section class="section">
+        <h2>Explanation</h2>
+        <p>
+          CSRF tricks your logged-in browser into sending a request you never meant to send. Browsers
+          attach your cookies to every request to a site, no matter which page asked for it. So a page
+          on the attacker's own site can make your browser send a request to the real site. The real
+          site treats it as if you asked. For example, it may change your email, send money, or make
+          another user an admin.
+        </p>
+        <p>
+          CSRF is different from XSS. The attacker does not need to run any code on the real site.
+          Your browser does the work itself. It sends a request to another site while carrying your
+          login proof, such as cookies, basic-auth logins, or client certificates.
+        </p>
+      </section>
+        <div class="callout tip">
+          <svg class="icon"><use href="#icon-tip"></use></svg>
+          <div class="callout-body"><span class="callout-title">Check the token's real validation logic</span><p>Seeing a CSRF token field in the HTML is not proof of safety. Check that the server really rejects the request when the token is missing, blank, or swapped for another user's token. A common bug only checks that some token is present. It never checks that the token matches this session.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>How It Works</h2>
+        <ul>
+          <li><strong>Classic GET-based CSRF</strong> &mdash; an action that changes something is wired to a simple <code>GET</code> link, like <code>/delete-account?confirm=1</code>. The attacker only needs an <code>&lt;img&gt;</code> or <code>&lt;a&gt;</code> tag pointing at that link. The browser sends it with cookies attached as soon as the page loads.</li>
+          <li><strong>Auto-submitting POST form</strong> &mdash; when the action needs a <code>POST</code> request, the attacker hosts a form on their own page. It submits itself the moment you open it.</li>
+          <li><strong>Missing or weak CSRF tokens</strong> &mdash; the app never ties each request to a secret token tied to your session. Without that token, an attacker's page can copy the request exactly.</li>
+          <li><strong>SameSite cookie setting</strong> &mdash; Chrome and other Chromium browsers treat a cookie with no <code>SameSite</code> setting as <code>SameSite=Lax</code>. Firefox and Safari do not. Lax blocks cookies on most cross-site <code>POST</code>s. But it still allows them on a plain link click. Chrome also allows cross-site <code>POST</code>s for the first 2 minutes after such a cookie is set. So GET-based attacks, non-Chromium browsers, and cookies set to <code>SameSite=None</code> stay exploitable.</li>
+          <li><strong>Double-submit cookie pattern</strong> &mdash; the token lives in a cookie and is also sent as a parameter or header. The server checks they match. A weak version trusts any value that matches itself, without tying it to your actual session. That version can be bypassed.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Step-by-Step: How To Test For It</h2>
+        <ol class="workflow-steps">
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Find an action that relies only on a cookie</span>
+              <p>Look at actions like changing an email, changing a password, moving money, or deleting something. Check if the only proof of login is a cookie. No custom header, no CSRF token anywhere.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Remove the token and resend the request</span>
+              <p>If a CSRF token sits in the form or body, strip it out. Resend the request in Burp Repeater. If the server still accepts it, the token is never actually checked.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Check the SameSite setting on the session cookie</span>
+              <p>Look at the <code>Set-Cookie</code> header in the response. <code>SameSite=Strict</code> or <code>Lax</code> already blocks many attacks on its own. A missing setting, or <code>SameSite=None</code>, is worth following up.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Build a small cross-origin proof</span>
+              <p>Host a small auto-submitting form, or a <code>fetch</code> call, on a different site. Check it really fires the action using a logged-in session. Test with a second real account in an incognito window, so you do not fool yourself.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section">
+        <h2>Example Payloads</h2>
+        <p>Copy these into your own test file, on an app you are allowed to test. They are shown as text only. Nothing here runs by itself on this page.</p>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>Auto-submitting form PoC (template)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>&lt;html&gt;
+  &lt;body onload="document.forms[0].submit()"&gt;
+    &lt;form action="&lt;TARGET_URL&gt;/&lt;ENDPOINT&gt;" method="POST"&gt;
+      &lt;input type="hidden" name="&lt;FIELD_NAME&gt;" value="&lt;VALUE&gt;" /&gt;
+    &lt;/form&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>Classic GET-based CSRF (single link/image tag)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>&lt;img src="&lt;TARGET_URL&gt;/account/email?new=attacker@evil.example" width="0" height="0" style="display:none"&gt;</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>JSON CSRF via form-encoded content-type trick</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>&lt;!-- Some APIs parse the body as JSON regardless of Content-Type, letting a
+     plain HTML form (which can only send these three content-types:
+     application/x-www-form-urlencoded, multipart/form-data, text/plain)
+     smuggle a JSON-shaped body cross-origin. --&gt;
+&lt;form action="&lt;TARGET_URL&gt;/api/account/update" method="POST" enctype="text/plain"&gt;
+  &lt;input name='{"role":"admin","ignore_me":"' value='"}' /&gt;
+&lt;/form&gt;
+&lt;script&gt;document.forms[0].submit()&lt;/script&gt;</code></pre>
+        </div>
+
+        <div class="code-block">
+          <div class="code-block-header"><span>Method override CSRF (bypassing a POST-only CSRF check)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>&lt;!-- If the server honors X-HTTP-Method-Override / _method on a plain GET
+     or form POST, a verb-restricted CSRF defense can be sidestepped. --&gt;
+&lt;form action="&lt;TARGET_URL&gt;/api/users/&lt;VICTIM_ID&gt;?_method=DELETE" method="POST"&gt;
+&lt;/form&gt;
+&lt;script&gt;document.forms[0].submit()&lt;/script&gt;</code></pre>
+        </div>
+
+        <p>See the <a href="../../workspace.html">Workspace</a> generator for a target-filled version of the auto-submit template.</p>
+      </section>
+
+      <section class="section">
+        <h2>Burp Suite Walkthrough: An Email-Change Endpoint With No CSRF Token</h2>
+        <p>This endpoint changes the logged-in user's email. It checks nothing but the cookie:</p>
+        <div class="burp-walkthrough">
+          <div>
+            <div class="burp-panel-header is-request"><svg class="icon"><use href="#icon-request"></use></svg> Request: changing the email, cookie-only proof</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>POST /account/email HTTP/1.1
+Host: app.example.com
+Content-Type: application/x-www-form-urlencoded
+Cookie: session_id=victimsessiontoken
+
+new_email=attacker@evil.example</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">no X-CSRF-Token header</span><span class="bwhat">There is no custom header carrying a token here at all. If the server checked for one, it would already reject this request. Its absence is the first red flag.</span></li>
+              <li><span class="bkey">no token field in the body</span><span class="bwhat">Nothing in the form data ties this request to one session. Only the cookie proves who is asking. The victim's browser attaches that cookie automatically, even to a cross-site request.</span></li>
+            </ul>
+          </div>
+          <div>
+            <div class="burp-panel-header is-response"><svg class="icon"><use href="#icon-response"></use></svg> Response: accepted, plus an earlier Set-Cookie worth noting</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw response</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"status":"email_updated"}
+
+# From an earlier login response in the same session:
+Set-Cookie: session_id=victimsessiontoken; Secure; SameSite=None</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">200 OK, email_updated</span><span class="bwhat">The server accepted a sensitive change with no proof it came from the app's own pages. A CSRF token exists exactly to stop this.</span></li>
+              <li><span class="bkey">SameSite=None</span><span class="bwhat">This combination is what makes the attack work. There is no token to check. The cookie is marked to send on cross-site requests too. So a form on the attacker's page can fire this exact request using the victim's browser. A real token check, or <code>SameSite=Lax</code>/<code>Strict</code> alone, would have stopped it.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Different On Different Tech Stacks</h2>
+        <div class="stack-grid">
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Django</div>
+            <p>Django turns on CSRF checks project-wide by default. Look instead for <code>@csrf_exempt</code> on one view. It is a common accidental disable. Someone adds it to fix an unrelated bug, then forgets to remove it.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Ruby on Rails</div>
+            <p>Rails turns on <code>protect_from_forgery</code> by default. But a controller can skip it with <code>skip_before_action :verify_authenticity_token</code>, often for an API controller. Check whether that skip also covers actions that change data.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Node.js / Express</div>
+            <p>Express has no CSRF protection built in at all. A team must add it, historically with the <code>csurf</code> package (now deprecated) or something similar. An Express app with no such middleware is open to CSRF by default.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> WordPress</div>
+            <p>WordPress uses nonces: <code>wp_nonce_field()</code> creates one, <code>check_admin_referer()</code> or <code>wp_verify_nonce()</code> checks it. Look closely at AJAX actions (<code>wp_ajax_*</code> hooks). Developers often add a new AJAX endpoint and forget the nonce check that older admin forms already have.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Detection Tips</h2>
+        <table class="detect-table">
+          <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
+          <tbody>
+            <tr><td>Token presence</td><td>Check every data-changing form or request for a per-session token (a hidden field or custom header). No token is a strong warning sign.</td></tr>
+            <tr><td>Token validation</td><td>Resend the request with the token removed, blanked, or swapped for another session's token. Does the server still accept it?</td></tr>
+            <tr><td>Cookie attributes</td><td>Check <code>Set-Cookie</code> for <code>SameSite</code>. A missing value, or <code>SameSite=None</code> with no token, is high risk.</td></tr>
+            <tr><td>Verb check</td><td>Can a sensitive action run over <code>GET</code> as well as <code>POST</code>? A GET-based change is easy to trigger with a single <code>&lt;img&gt;</code> tag.</td></tr>
+            <tr><td>Automated</td><td>Burp Suite's CSRF PoC generator, or OWASP ZAP's CSRF token scanner.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="section">
+        <h2>Common WAF/Filter Bypasses</h2>
+        <ul>
+          <li><strong>Missing or weak Referer/Origin check</strong> &mdash; some apps check the <code>Referer</code> header instead of a token. Stripping that header, for example with a meta referrer policy, an HTTPS-to-HTTP downgrade, or a sandboxed iframe, can bypass the check if the server allows a missing header.</li>
+          <li><strong>JSON CSRF tricks</strong> &mdash; using <code>enctype="text/plain"</code> or <code>multipart/form-data</code> to sneak a JSON-shaped body past endpoints that do not check <code>Content-Type</code> strictly.</li>
+          <li><strong>Flash-based CSRF (legacy)</strong> &mdash; older apps allowing a cross-domain Flash policy could let an attacker set custom headers and skip simple token checks. Mostly historical now that Flash is gone, but still seen on old internal apps.</li>
+          <li><strong>Method override headers</strong> &mdash; headers like <code>X-HTTP-Method-Override</code>, <code>X-Method-Override</code>, or a <code>_method</code> parameter can let an attacker reach an action that is only "protected" on one HTTP verb.</li>
+          <li><strong>Double-submit cookie weaknesses</strong> &mdash; the server may only check that the cookie matches the submitted value. It never ties that pair to your session. An attacker who can set any cookie on you, say through a related subdomain, can forge a matching pair.</li>
+        </ul>
+      </section>
+        <div class="callout warning">
+          <svg class="icon"><use href="#icon-warning"></use></svg>
+          <div class="callout-body"><span class="callout-title">SameSite cookies don't cover every case</span><p><code>SameSite=Lax</code> still lets a plain link click carry cookies. Older browsers may ignore the setting completely. Do not rely on <code>SameSite</code> alone for sensitive actions like a password change or a money transfer. Pair it with a real CSRF token or a re-login step.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>Remediation Guidance</h2>
+        <ul>
+          <li>Use a unique, hard-to-guess token for each session (ideally each request). Put it in every data-changing form and check it against the session on the server.</li>
+          <li>Set <code>SameSite=Lax</code> (or <code>Strict</code> for very sensitive cookies) on session cookies as extra safety. Use it together with tokens, not instead of them.</li>
+          <li>Never let a <code>GET</code> request change data.</li>
+          <li>Check the <code>Origin</code> or <code>Referer</code> header as an extra signal. Do not rely on it alone.</li>
+          <li>Ask for a fresh login or a confirmation step before very sensitive actions, like a password or email change, or a funds transfer.</li>
+          <li>If you use the double-submit cookie pattern, tie the token to the session on the server. Do not trust the cookie value by itself.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Reference Links</h2>
+        <ul class="ref-list">
+          <li><a href="https://owasp.org/www-community/attacks/csrf" target="_blank" rel="noopener">OWASP — CSRF</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://portswigger.net/web-security/csrf" target="_blank" rel="noopener">PortSwigger — CSRF Academy</a><span class="ref-source">PortSwigger</span></li>
+          <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2022-21703" target="_blank" rel="noopener">CVE-2022-21703 — Grafana cross-origin CSRF leading to privilege escalation</a><span class="ref-source">NVD</span></li>
+        </ul>
+      </section>
+      <section class="related-pages">
+        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="xss.html"><span>Cross-Site Scripting (XSS)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="session-flaws.html"><span>Session Management Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="idor.html"><span>Insecure Direct Object Reference (IDOR)</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+      </section>
+
+      <div class="mark-understood" data-page-id="csrf">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I've read this and understand how to test for CSRF.</label>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>

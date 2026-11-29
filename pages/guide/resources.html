@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>Where To Learn More — VAPT_Notes</title>
+<meta name="description" content="Real platforms, training labs, writers, and tools for bug bounty and VAPT — HackerOne, Bugcrowd, TryHackMe, HackTheBox, PortSwigger, LostSec, and the GitHub recon toolkit." />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content">
+      <h1>Where To Learn More <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">Learning Path</span>
+        Last updated: 2026-10-02
+        <span class="meta-badges"><span class="badge diff-beginner"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Beginner</span></span>
+      </p>
+
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">This page lists safe, legal places to practice and learn, plus the people and tools worth following.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Think of it like...</span><p>A map of training grounds. You practice on dummies before you touch anything real.</p></div>
+          <div class="simple-card example"><span class="simple-label">Real-life example</span><p>Start with the free PortSwigger labs. They are real bugs inside sites built to be attacked.</p></div>
+          <div class="simple-card impact"><span class="simple-label">What can go wrong</span><p>Never practice on a site you do not have permission to test.</p></div>
+        </div>
+      </aside>
+
+      <div class="callout tip">
+        <svg class="icon"><use href="#icon-info"></use></svg>
+        <div class="callout-body">This page links to real, independent platforms and creators. It is not affiliated with any of them. These notes are a starting map. They do not replace reading the originals.</div>
+      </div>
+
+      <section class="section">
+        <h2>Bug Bounty Platforms</h2>
+        <div class="resource-grid">
+          <div class="resource-card" style="--card-accent:var(--accent)">
+            <span class="resource-kind">Platform</span>
+            <h3><a href="https://hackerone.com/hacktivity" target="_blank" rel="noopener">HackerOne</a></h3>
+            <p>The largest list of programs. It has free Hacker101 training and a CTF (a hacking game). It also has public Hacktivity reports. Read them to see exactly what a paid report looks like.</p>
+            <span class="resource-link">hackerone.com</span>
+          </div>
+          <div class="resource-card" style="--card-accent:var(--cat-logic)">
+            <span class="resource-kind">Platform</span>
+            <h3><a href="https://bugcrowd.com/" target="_blank" rel="noopener">Bugcrowd</a></h3>
+            <p>It publishes the open-source Vulnerability Rating Taxonomy (VRT). It is a handy guide to how bad a bug is judged to be. It helps even if you never hunt there.</p>
+            <span class="resource-link">bugcrowd.com</span>
+          </div>
+          <div class="resource-card" style="--card-accent:var(--cat-api)">
+            <span class="resource-kind">Platform</span>
+            <h3><a href="https://www.intigriti.com/" target="_blank" rel="noopener">Intigriti</a></h3>
+            <p>A platform based in the EU. People often praise its quick triage, which means checking your report. It is a good second account next to HackerOne.</p>
+            <span class="resource-link">intigriti.com</span>
+          </div>
+          <div class="resource-card" style="--card-accent:var(--cat-cloud)">
+            <span class="resource-kind">Platform</span>
+            <h3><a href="https://www.yeswehack.com/" target="_blank" rel="noopener">YesWeHack</a></h3>
+            <p>Europe's other big platform. It has many programs from the EU, governments and firms.</p>
+            <span class="resource-link">yeswehack.com</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Hands-On Practice (Legal, Built For This)</h2>
+        <div class="resource-grid">
+          <div class="resource-card" style="--card-accent:var(--success)">
+            <span class="resource-kind">Labs</span>
+            <h3><a href="https://portswigger.net/web-security" target="_blank" rel="noopener">PortSwigger Web Security Academy</a></h3>
+            <p>Free. This is the best place to practice every bug type on this site. The labs are real, safe to break and legal. The makers of Burp Suite built them.</p>
+            <span class="resource-link">portswigger.net/web-security</span>
+          </div>
+          <div class="resource-card" style="--card-accent:var(--info)">
+            <span class="resource-kind">Labs</span>
+            <h3><a href="https://tryhackme.com/" target="_blank" rel="noopener">TryHackMe</a></h3>
+            <p>Guided rooms for beginners. They walk you through a topic step by step. It is a good on-ramp before HackTheBox, which gives less help.</p>
+            <span class="resource-link">tryhackme.com</span>
+          </div>
+          <div class="resource-card" style="--card-accent:var(--warn)">
+            <span class="resource-kind">Labs</span>
+            <h3><a href="https://www.hackthebox.com/" target="_blank" rel="noopener">HackTheBox</a></h3>
+            <p>It gives less hand-holding and more realistic machines and challenges. It is the natural next step. Move on once the basics from TryHackMe and the Academy feel easy.</p>
+            <span class="resource-link">hackthebox.com</span>
+          </div>
+          <div class="resource-card" style="--card-accent:var(--accent-2)">
+            <span class="resource-kind">Reference</span>
+            <h3><a href="https://owasp.org/" target="_blank" rel="noopener">OWASP</a></h3>
+            <p>The source of the "Top 10" lists used across this site. It also has a long Testing Guide. It has cheat sheets for almost every bug type too.</p>
+            <span class="resource-link">owasp.org</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Writers &amp; Methodology To Follow</h2>
+        <div class="resource-grid">
+          <div class="resource-card" style="--card-accent:var(--accent)">
+            <span class="resource-kind">Medium / GitHub</span>
+            <h3><a href="https://lostsec.medium.com/" target="_blank" rel="noopener">LostSec (coffinxp)</a></h3>
+            <p>A security researcher and bug hunter. Their write-ups cover the whole path from recon to report. One topic is GitHub dorking, which means searching GitHub for leaked secrets. Others are ways to find subdomains and recon checklists. Many bug hunters read them. Read the write-ups yourself. A summary here is no substitute.</p>
+            <span class="resource-link">lostsec.medium.com · github.com/coffinxp</span>
+          </div>
+          <div class="resource-card" style="--card-accent:var(--cat-mobile)">
+            <span class="resource-kind">GitHub</span>
+            <h3><a href="https://github.com/rix4uni/medium-writeups" target="_blank" rel="noopener">medium-writeups (rix4uni)</a></h3>
+            <p>An index of fresh bug bounty write-ups on Medium. It updates itself. Use it to see which bugs people find and report <em>this week</em>, not just in theory.</p>
+            <span class="resource-link">github.com/rix4uni/medium-writeups</span>
+          </div>
+          <div class="resource-card" style="--card-accent:var(--danger)">
+            <span class="resource-kind">Publication</span>
+            <h3><a href="https://infosecwriteups.com/" target="_blank" rel="noopener">InfoSec Write-ups</a></h3>
+            <p>A big Medium publication. It collects real bug bounty and pentest write-ups from many authors. A pentest is a paid security test. It is good for seeing one bug type used a dozen different ways.</p>
+            <span class="resource-link">infosecwriteups.com</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>The GitHub Recon Toolkit</h2>
+        <p>These are the tools behind the command templates in the <a href="../../workspace.html">Workspace</a> generator. All are free, open-source and run on the command line.</p>
+        <table class="detect-table">
+          <thead><tr><th>Tool</th><th>What it's for</th></tr></thead>
+          <tbody>
+            <tr><td><a href="https://github.com/projectdiscovery/subfinder" target="_blank" rel="noopener">subfinder</a></td><td>Finds subdomains passively. It asks dozens of public sources at once.</td></tr>
+            <tr><td><a href="https://github.com/owasp-amass/amass" target="_blank" rel="noopener">amass</a></td><td>Maps assets and the attack surface in more depth. It has passive and active modes.</td></tr>
+            <tr><td><a href="https://github.com/projectdiscovery/httpx" target="_blank" rel="noopener">httpx</a></td><td>Checks a list of hosts and tells you which ones are alive. It also shows the title, status and tech.</td></tr>
+            <tr><td><a href="https://github.com/projectdiscovery/nuclei" target="_blank" rel="noopener">nuclei</a></td><td>A scanner that uses templates to find bugs. It triages many hosts fast. It does not replace manual testing.</td></tr>
+            <tr><td><a href="https://github.com/ffuf/ffuf" target="_blank" rel="noopener">ffuf</a></td><td>A fast web fuzzer. It tries many guesses for directories, parameters and virtual hosts.</td></tr>
+            <tr><td><a href="https://github.com/lc/gau" target="_blank" rel="noopener">gau</a> / waybackurls</td><td>Pulls every URL that the Wayback Machine, Common Crawl and others ever saw for a domain. That is a huge passive recon win.</td></tr>
+            <tr><td><a href="https://github.com/tomnomnom/assetfinder" target="_blank" rel="noopener">assetfinder</a></td><td>Finds related domains and subdomains fast. Use it as a second opinion next to subfinder.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="section">
+        <h2>Communities</h2>
+        <div class="resource-grid">
+          <div class="resource-card" style="--card-accent:var(--text-dim)">
+            <span class="resource-kind">X / Twitter</span>
+            <h3>#bugbountytips</h3>
+            <p>Where many fresh tips and one-off tricks are shared first. They often appear before anyone writes a full article. Treat any single tweet as a lead to verify. Do not treat it as gospel. The format rewards bold claims more than careful ones.</p>
+          </div>
+          <div class="resource-card" style="--card-accent:var(--text-dim)">
+            <span class="resource-kind">YouTube</span>
+            <h3>Bug bounty methodology channels</h3>
+            <p>Search for live hunting sessions and methodology walkthroughs. Watch someone's real Burp history while they explain <em>why</em> they try each thing. That teaches more than any list of payloads.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="related-pages">
+        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid">
+          <a class="related-card" href="methodology.html"><span>Where Do I Even Start?</span><svg class="icon"><use href="#icon-link"></use></svg></a>
+          <a class="related-card" href="burp-suite-basics.html"><span>Burp Suite Explained Line-by-Line</span><svg class="icon"><use href="#icon-link"></use></svg></a>
+        </div>
+      </section>
+
+      <div class="mark-understood" data-page-id="resources">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I've bookmarked these and know where to go deeper.</label>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>

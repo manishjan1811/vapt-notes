@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>GraphQL Vulnerabilities — VAPT_Notes</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content">
+      <h1>GraphQL Vulnerabilities <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">API Security</span>
+        Last updated: 2026-11-29
+        <span class="meta-badges"><span class="badge sev-medium"><svg class="icon"><use href="#icon-warning"></use></svg><span class="badge-label">Severity:</span> Medium</span><span class="badge diff-intermediate"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Intermediate</span></span>
+      </p>
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">GraphQL lets apps ask for exactly the data they want. GraphQL bugs let attackers ask for more than they should.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Think of it like...</span><p>A restaurant with a secret menu. Ask the waiter for "everything you serve". They hand over the full list.</p></div>
+          <div class="simple-card example"><span class="simple-label">Real-life example</span><p>Anyone can ask the API to list its hidden features. This can include an admin function the app never shows.</p></div>
+          <div class="simple-card impact"><span class="simple-label">What can go wrong</span><p>Attackers can find hidden actions. They can read private data, or get around limits.</p></div>
+        </div>
+      </aside>
+
+      <section class="section">
+        <h2>How the Attack Happens</h2>
+        <ol class="flow">
+          <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Asks the API to list everything it can do.</span></li>
+          <li class="flow-step who-app"><span class="flow-who">2. API</span><span class="flow-what">Answers with its full secret menu.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">3. Attacker</span><span class="flow-what">Calls a hidden or admin function.</span></li>
+          <li class="flow-step who-safe"><span class="flow-who">4. Result</span><span class="flow-what">Private data or powers they should not have.</span></li>
+        </ol>
+      </section>
+
+      <div class="quick-ref">
+        <div class="quick-ref-title"><svg class="icon"><use href="#icon-key"></use></svg> Remember These 4 Things</div>
+        <ul><li><svg class="icon"><use href="#icon-tip"></use></svg><span>A GraphQL endpoint can hand over its full schema for free.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>One request can bundle many actions, which can dodge rate limits.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Deep or looping queries can overload the server.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Old REST permission checks often do not carry over to GraphQL.</span></li></ul>
+      </div>
+
+
+      <section class="section">
+        <h2>Explanation</h2>
+        <p>
+          GraphQL uses one address and lets the user pick exactly what data
+          to ask for. This creates different risks than REST.
+        </p>
+        <ul>
+          <li>A feature called introspection can leak the whole schema. Even hidden admin fields show up</li>
+          <li>Without limits, deep or looping queries can overload the server</li>
+          <li>Old permission checks from REST often do not reach every GraphQL field</li>
+        </ul>
+      </section>
+        <div class="callout tip">
+          <svg class="icon"><use href="#icon-tip"></use></svg>
+          <div class="callout-body"><span class="callout-title">Always check introspection first</span><p>If introspection is on, dump the full schema first. Do this before trying anything else. It reveals fields and functions never meant to be found. This can include hidden debug fields that hint at other bugs.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>How It Works</h2>
+        <ul>
+          <li><strong>Introspection abuse</strong> — asking <code>__schema</code> to list every type, field, and action. This includes ones the real app never uses.</li>
+          <li><strong>Batching / aliasing attacks</strong> — bundling many actions into one request. This dodges rate limits. Useful for guessing passwords.</li>
+          <li><strong>Deeply nested queries</strong> — asking for looping data, to overload the server. This is called denial of service.</li>
+          <li><strong>Broken object-level checks</strong> — a function returns data for any ID. There is no ownership check. This is the same bug as IDOR, just inside GraphQL.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Step-by-Step: How To Test For It</h2>
+        <ol class="workflow-steps">
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Find the GraphQL address</span>
+              <p>Common paths are <code>/graphql</code>, <code>/api/graphql</code>, and <code>/v1/graphql</code>. If it is not obvious, check headers instead. The <a href="../guide/tech-stack-fingerprinting.html">tech-stack fingerprinting guide</a> shows how.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Send an introspection query</span>
+              <p>Try <code>{__schema{types{name,fields{name}}}}</code>. It may work on the live site. If so, you now have a full map. It shows every type, field, and action the API has. This includes ones the real app never uses.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Look for sensitive-sounding field names</span>
+              <p>Look for names like <code>isAdmin</code>, <code>internalNotes</code>, <code>deleteUser</code>, or <code>impersonateUser</code>. Try calling each one with your own session.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Test for IDOR, like you would on REST</span>
+              <p>Queries that return an object often take an <code>id</code> value. Often there is no ownership check. Swap in another user's ID. See what comes back.</p>
+            </div>
+          </li>
+          <li class="workflow-step">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title">Test batching and aliasing abuse</span>
+              <p>GraphQL lets you bundle many actions as aliases inside one request. This can dodge a rate limiter that only counts requests, not actions. It works well against a login action, for example.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section">
+        <h2>Example Payloads</h2>
+        <div class="code-block">
+          <div class="code-block-header"><span>Introspection query</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>{"query":"query IntrospectionQuery { __schema { types { name fields { name } } } }"}</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>curl introspection probe against target</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>curl -s -X POST &lt;TARGET_URL&gt;/graphql -H 'Content-Type: application/json' \
+  -d '{"query":"query{__schema{types{name}}}"}'</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Batching / alias abuse template</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>{"query":"query{ a:login(user:\"&lt;USER&gt;\",pass:\"&lt;PASS1&gt;\"){token} b:login(user:\"&lt;USER&gt;\",pass:\"&lt;PASS2&gt;\"){token} }"}</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Nested/circular query DoS probe</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>{"query":"query{ user(id:1){ friends{ friends{ friends{ friends{ id } } } } } }"}</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>InQL / graphql-cop automated scan</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>graphql-cop -t &lt;TARGET_URL&gt;/graphql</code></pre>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Burp Suite Walkthrough: Dumping the Schema via Introspection</h2>
+        <p>This live GraphQL endpoint left introspection turned on. One request with no login is all it takes.</p>
+        <div class="burp-walkthrough">
+          <div>
+            <div class="burp-panel-header is-request"><svg class="icon"><use href="#icon-request"></use></svg> Request — introspection query, no authentication</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>POST /graphql HTTP/1.1
+Host: api.example.com
+Content-Type: application/json
+Content-Length: 94
+
+{"query":"query IntrospectionQuery { __schema { types { name fields { name } } } }"}</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">no Authorization header</span><span class="bwhat">This request carries no session or token at all. It is reached by a completely anonymous visitor.</span></li>
+              <li><span class="bkey">__schema { types { ... } }</span><span class="bwhat">A standard, public GraphQL feature. Nothing tricky about the query itself. It simply asks the API to describe its own shape.</span></li>
+            </ul>
+          </div>
+          <div>
+            <div class="burp-panel-header is-response"><svg class="icon"><use href="#icon-response"></use></svg> Response — the full schema, including a mutation the UI never calls</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw response</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>HTTP/1.1 200 OK
+Content-Type: application/json
+
+{"data":{"__schema":{"types":[
+  {"name":"User","fields":[{"name":"id"},{"name":"email"},{"name":"isAdmin"}]},
+  {"name":"Mutation","fields":[{"name":"updateProfile"},{"name":"deleteUser"},{"name":"impersonateUser"}]}
+]}}}</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">HTTP/1.1 200 OK</span><span class="bwhat">Introspection worked on the live site. This success, on this query, against this address, is the bug itself. It does not matter what happens next.</span></li>
+              <li><span class="bkey">"impersonateUser"</span><span class="bwhat">A function the real app's front-end never calls. This is the only way an outside tester would learn it exists.</span></li>
+              <li><span class="bkey">User.isAdmin</span><span class="bwhat">A field name that hints at a role system worth testing directly. You get this for free here, instead of having to guess.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Different On Different Tech Stacks</h2>
+        <div class="stack-grid">
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Apollo Server (Node)</div>
+            <p>Introspection is <strong>on by default</strong>, unless <code>NODE_ENV</code> is set to <code>production</code>. Most real exposures happen because that variable was never set on the live site. Or a team turned it back on with <code>introspection: true</code>.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Hasura</div>
+            <p>Hasura builds full read-write actions straight from your database schema. Wrong role settings here expose far more than hand-written code ever would. This is one of the fastest-growing causes of real GraphQL bugs.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Java (graphql-java)</div>
+            <p>Has the same introspection-on-by-default risk as Apollo. The library ships open. It expects the app team to lock it down before going live.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Any stack — check the old REST layer</div>
+            <p>Always check for an older REST API on the same backend. It may already have correct permission checks. A newer GraphQL layer may have simply forgotten to reuse them. The bug is often not "GraphQL is unsafe". It is "the check never got copied over".</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2>Detection Tips</h2>
+        <table class="detect-table">
+          <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
+          <tbody>
+            <tr><td>Endpoint discovery</td><td>Try common paths: <code>/graphql</code>, <code>/graphql/console</code>, <code>/api/graphql</code>, <code>/v1/graphql</code>.</td></tr>
+            <tr><td>Introspection availability</td><td>Send the introspection query above. If it works on the live site, the full schema is exposed.</td></tr>
+            <tr><td>Error-based schema leakage</td><td>Even with introspection off, broken queries may leak field hints like "Did you mean...", revealing hidden fields.</td></tr>
+            <tr><td>Automated</td><td>Use <code>graphql-cop</code>, the <code>InQL</code> Burp extension, or <code>clairvoyance</code> to rebuild a schema without introspection.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="section">
+        <h2>Common WAF/Filter Bypasses</h2>
+        <ul>
+          <li>Changing query spacing or format to dodge simple text-match rules on <code>__schema</code></li>
+          <li>Using saved query IDs instead of raw query text. Only raw text gets filtered</li>
+          <li>Splitting a blocked query across GraphQL fragments to dodge keyword matching</li>
+        </ul>
+      </section>
+        <div class="callout warning">
+          <svg class="icon"><use href="#icon-warning"></use></svg>
+          <div class="callout-body"><span class="callout-title">Turning off introspection is not the fix</span><p>Turning it off only hides the schema. Casual discovery stops, but real gaps remain. Permission checks and rate limits are still missing underneath. Treat "disabled" as a small speed bump, not a solved problem. Keep testing known or guessed field names.</p></div>
+        </div>
+
+
+      <section class="section">
+        <h2>Remediation Guidance</h2>
+        <ul>
+          <li>Turn off introspection on the live site.</li>
+          <li>Limit query depth and cost, and set request timeouts.</li>
+          <li>Check permissions at every field, not just at the top of the query.</li>
+          <li>Limit requests by the number of actions inside them. Do not just count HTTP requests.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2>Reference Links</h2>
+        <ul class="ref-list">
+          <li><a href="https://owasp.org/www-project-web-security-testing-guide/stable/4-Web_Application_Security_Testing/12-API_Testing/01-Testing_GraphQL" target="_blank" rel="noopener">OWASP — Testing GraphQL (WSTG)</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://portswigger.net/web-security/graphql" target="_blank" rel="noopener">PortSwigger — GraphQL API Vulnerabilities Academy</a><span class="ref-source">PortSwigger</span></li>
+          <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2021-4191" target="_blank" rel="noopener">CVE-2021-4191 — GitLab GraphQL API let unauthenticated users enumerate users</a><span class="ref-source">NVD</span></li>
+        </ul>
+      </section>
+      <section class="related-pages">
+        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="rest-api-flaws.html"><span>REST API Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../web/idor.html"><span>Insecure Direct Object Reference (IDOR)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="jwt.html"><span>JWT Attacks</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+      </section>
+
+      <div class="mark-understood" data-page-id="graphql">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I've read this and understand how to test for GraphQL vulnerabilities.</label>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>

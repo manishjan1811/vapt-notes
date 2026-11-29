@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>Workspace — VAPT_Notes</title>
+<meta name="description" content="Target-based recon/enumeration/scan/payload command template generator. Text only — nothing is executed or sent to the target." />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"><!-- rendered by main.js --></aside>
+
+    <main class="content">
+      <h1>Workspace</h1>
+      <p class="page-meta">Type a website name. Get ready-made commands for it, in the order testers use them.</p>
+
+      <div class="callout danger">
+        <svg class="icon"><use href="#icon-danger"></use></svg>
+        <div class="callout-body">
+          <strong>This page is not a scanner.</strong> It never contacts the website you type. It only
+          fills your target into ready-made commands. You copy them and run them yourself. Only use
+          them on systems you own, or where you have <strong>written permission</strong> to test.
+        </div>
+      </div>
+
+      <form class="workspace-form" id="target-form" autocomplete="off">
+        <input type="text" id="target-input" placeholder="Type a website or IP, for example: example.com" required />
+        <button type="submit" class="btn">Generate</button>
+      </form>
+      <p class="target-error" id="target-error" role="alert" style="display:none;color:var(--danger, #ff6b6b);margin:var(--space-2, 8px) 0 0;"></p>
+
+      <div class="recent-targets" id="recent-targets"><!-- rendered by generator wiring below --></div>
+
+      <div class="workspace-actions" id="workspace-actions" style="display:none;">
+        <button type="button" class="btn btn-secondary" id="download-plan-btn">&#11015; Download the whole plan (.txt file)</button>
+      </div>
+
+      <div id="results-container">
+        <div class="empty-hint">Type a website above and click Generate. You will get a step-by-step plan: look around, look closer, scan, then test.</div>
+      </div>
+
+      <footer class="site-footer">
+        Everything here is just text made in your browser. Nothing is sent to any website.
+      </footer>
+    </main>
+  </div>
+
+  <script src="js/data.js"></script>
+  <script src="js/highlight.js"></script>
+  <script src="js/main.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/generator.js"></script>
+  <script>
+    (function () {
+      "use strict";
+
+      function renderRecentTargets() {
+        var mount = document.getElementById("recent-targets");
+        var targets = window.VaptStorage.getRecentTargets();
+        if (!targets.length) { mount.innerHTML = ""; return; }
+
+        var html = '<span style="color:var(--text-faint);font-size:0.8rem;align-self:center;">Recent targets:</span>';
+        html += targets.map(function (t) {
+          return '<button type="button" class="recent-chip" data-target="' + window.VaptGenerator.escapeHtml(t) + '">' + window.VaptGenerator.escapeHtml(t) + "</button>";
+        }).join("");
+        html += '<button type="button" class="recent-clear" id="clear-recent-btn">Clear</button>';
+        mount.innerHTML = html;
+
+        mount.querySelectorAll(".recent-chip").forEach(function (chip) {
+          chip.addEventListener("click", function () {
+            var target = chip.getAttribute("data-target");
+            document.getElementById("target-input").value = target;
+            runGenerate(target, false);
+          });
+        });
+        var clearBtn = document.getElementById("clear-recent-btn");
+        if (clearBtn) {
+          clearBtn.addEventListener("click", function () {
+            window.VaptStorage.clearRecentTargets();
+            renderRecentTargets();
+          });
+        }
+      }
+
+      // Only a host, IP, host:port or a plain http(s) URL path may go into the
+      // copy-paste commands. Anything with shell characters (; $ ` | & quotes,
+      // spaces, brackets...) could turn a pasted target into an extra command,
+      // e.g. "example.com; rm -rf ~".
+      var SAFE_TARGET = /^(https?:\/\/)?(\[[0-9a-fA-F:.]+\]|[A-Za-z0-9.-]+)(:\d{1,5})?(\/[A-Za-z0-9._~\/%-]*)?$/;
+
+      function showTargetError(msg) {
+        var el = document.getElementById("target-error");
+        if (!el) return;
+        el.textContent = msg || "";
+        el.style.display = msg ? "block" : "none";
+      }
+
+      function runGenerate(target, persist) {
+        target = (target || "").trim();
+        if (!target) return;
+        if (target.length > 253 || !SAFE_TARGET.test(target)) {
+          showTargetError("That doesn't look like a plain domain, IP or URL. Use only letters, numbers, dots, " +
+            "dashes, an optional :port and a simple /path. Characters like ; $ ` | & quotes or spaces could " +
+            "add extra commands to what you copy, so they are refused.");
+          return;
+        }
+        showTargetError("");
+        if (persist) window.VaptStorage.saveRecentTarget(target);
+        window.VaptGenerator.generateAll(target);
+        renderRecentTargets();
+        var results = document.getElementById("results-container");
+        if (results) results.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+
+      document.getElementById("target-form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var val = document.getElementById("target-input").value;
+        runGenerate(val, true);
+      });
+
+      document.getElementById("download-plan-btn").addEventListener("click", function () {
+        var target = document.getElementById("target-input").value.trim();
+        if (!target) return;
+        window.VaptGenerator.downloadPlan(target);
+      });
+
+      document.addEventListener("DOMContentLoaded", renderRecentTargets);
+    })();
+  </script>
+</body>
+</html>
