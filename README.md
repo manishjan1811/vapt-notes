@@ -151,6 +151,7 @@ If this helped you, a ⭐ helps others find it.
 |:-:|---|---|
 | 🐞 | **[Bugbro](https://github.com/manishjan1811/Bugbro)** | Checks a website for common security problems, with a simple web page that shows every command |
 | 🧰 | **[Vaptools](https://github.com/manishjan1811/Vaptools)** | Installs 49 web-pentest tools with one command |
+| 🚦 | **[GoLive Check](https://github.com/manishjan1811/golive-check)** | Checks a website before launch, and links many findings to the matching VAPT_Notes page |
 
 <br>
 
