@@ -33,7 +33,7 @@
       </aside>
 
       <section class="section">
-        <h2>How the Attack Happens</h2>
+        <h2 id="how-the-attack-happens">How the Attack Happens</h2>
         <ol class="flow">
           <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Learns a business rule: a limit, a range or a deadline.</span></li>
           <li class="flow-step who-attacker"><span class="flow-who">2. Attacker</span><span class="flow-what">Changes the number or date that the rule depends on.</span></li>
@@ -48,7 +48,7 @@
       </div>
 
       <section class="section">
-        <h2>Explanation</h2>
+        <h2 id="explanation">Explanation</h2>
         <p>
           A <strong>business constraint</strong> is a rule the business made, not a security rule.
           "Max 2 per customer." "Referral bonus once per new user." "Page size up to 50."
@@ -69,7 +69,7 @@
         </div>
 
       <section class="section">
-        <h2>How It Works</h2>
+        <h2 id="how-it-works">How It Works</h2>
         <ul>
           <li><strong>Count limits</strong> &mdash; "one free sample per account" is checked per session or per device, not per account. Or it is checked when you add to cart, but not at checkout.</li>
           <li><strong>Identity tricks</strong> &mdash; "one per customer" is keyed on an email string. <code>Tester@example.com</code>, <code>tester+1@example.com</code> or a trailing space counts as a new customer.</li>
@@ -84,95 +84,237 @@
 
       <section class="section">
         <h2 id="checklist-business-constraints">Step-by-Step: Business Constraint Checklist</h2>
+        <p>Seven checks, cheapest first. They break a rule one request at a time. If a limit only breaks when requests are sent at the same moment, test it on the <a href="race-condition-exploits.html">race condition page</a> instead.</p>
+        <table class="detect-table">
+          <thead><tr><th>Mapping</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td>Checklist</td><td><code>BIZ</code> on page <code>business-constraints</code>; checks <code>BIZ-01</code> to <code>BIZ-07</code></td></tr>
+            <tr><td>WSTG</td><td><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/10-Business_Logic_Testing/01-Test_Business_Logic_Data_Validation" target="_blank" rel="noopener">WSTG-v42-BUSL-01 Test Business Logic Data Validation</a> (same ID in latest)<br><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/10-Business_Logic_Testing/05-Test_Number_of_Times_a_Function_Can_Be_Used_Limits" target="_blank" rel="noopener">WSTG-v42-BUSL-05 Test Number of Times a Function Can Be Used Limits</a> (same ID in latest)<br><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/10-Business_Logic_Testing/06-Testing_for_the_Circumvention_of_Work_Flows" target="_blank" rel="noopener">WSTG-v42-BUSL-06 Testing for the Circumvention of Work Flows</a> (same ID in latest)<br><a href="https://wstg.owasp.org/latest/16-API_Testing/06-API_Rate_Limiting_and_Resource_Consumption" target="_blank" rel="noopener">WSTG-APIT-06 API Rate Limiting and Resource Consumption</a> (latest draft only, not in v4.2)</td></tr>
+            <tr><td>API Top 10</td><td><a href="https://owasp.org/API-Security/editions/2023/en/0xa6-unrestricted-access-to-sensitive-business-flows/" target="_blank" rel="noopener">API6:2023 Unrestricted Access to Sensitive Business Flows</a><br><a href="https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/" target="_blank" rel="noopener">API4:2023 Unrestricted Resource Consumption</a> (page-size and count limits)</td></tr>
+            <tr><td>Top 10</td><td><a href="https://top10.owasp.org/2025/A06_2025-Insecure_Design/" target="_blank" rel="noopener">A06:2025 Insecure Design</a></td></tr>
+            <tr><td>CWE</td><td>CWE-841 Improper Enforcement of Behavioral Workflow; CWE-837 Improper Enforcement of a Single, Unique Action; CWE-770 Allocation of Resources Without Limits or Throttling</td></tr>
+            <tr><td>Last reviewed</td><td>2026-11-30</td></tr>
+          </tbody>
+        </table>
+        <h3 id="biz-before">Before you start</h3>
+        <ul>
+          <li>User A and User B (same role, both yours), and an Admin account to check results.</li>
+          <li>A list of business rules, each with the request that enforces it. Take them from the pricing page, FAQ, terms, error messages and screen limits.</li>
+          <li>Permission to create and cancel test orders, and a way to clean them up.</li>
+        </ul>
+        <h3 id="biz-checks">Checks, cheapest first</h3>
         <ol class="workflow-steps">
-          <li class="workflow-step">
+          <li class="workflow-step" id="biz-01">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Write down each rule and the request behind it</span>
-              <p>For each rule, note the limit and the request that applies it. Example: "Referral bonus: once per new user. Request: <code>POST /api/referrals/claim</code>."</p>
+              <span class="step-title"><span class="check-id">BIZ-01</span>Values past the screen's limits</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Replay a request with a number the screen would not allow: quantity above the maximum, zero, negative, very large.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the server accepts it and it takes effect, for example 6 tickets on a max-5 event.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>it is rejected or clamped on the server.</p>
             </div>
           </li>
-          <li class="workflow-step">
+          <li class="workflow-step" id="biz-02">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Confirm the rule works the normal way</span>
-              <p>Do the action twice through the screen. You should be blocked the second time. Now you know the rule exists and what the "blocked" reply looks like.</p>
+              <span class="step-title"><span class="check-id">BIZ-02</span>Page-size and count limits</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Change <code>limit</code>, <code>pageSize</code>, <code>per_page</code> or <code>count</code> to 1000, then 100000. Send one request each and note count, size and time.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the server returns far more than the documented or screen maximum, or slows down sharply.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>it clamps to a server-side maximum or rejects the value.</p>
             </div>
           </li>
-          <li class="workflow-step">
+          <li class="workflow-step" id="biz-03">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Replay the request outside the screen</span>
-              <p>Send the same request again from Repeater. Then change the number past the limit: quantity 6 when the max is 5, <code>limit=1000</code> when pages stop at 50, a negative or zero value, a huge value.</p>
+              <span class="step-title"><span class="check-id">BIZ-03</span>One-time actions, one request at a time</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Use a one-time action normally (claim a reward, redeem a code). Then replay the same request from Repeater.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the second request succeeds too.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>it says "already used". If it only breaks with parallel requests, test it as a race condition.</p>
             </div>
           </li>
-          <li class="workflow-step">
+          <li class="workflow-step" id="biz-04">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Change who you appear to be</span>
-              <p>Try a new session, a new device ID header, an email alias of your own (<code>+tag</code>, different case), or your second test account claiming a reward meant for the first. Which of these resets the limit?</p>
+              <span class="step-title"><span class="check-id">BIZ-04</span>Identity variants reset a per-user limit</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Repeat a limited action with a new session, a changed device-ID header, an email alias of your own (<code>+tag</code> or different case), or User B claiming a reward meant for User A (self-referral).</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the limit resets.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the limit is tied to the verified account, and to the payment method where that matters.</p>
             </div>
           </li>
-          <li class="workflow-step">
+          <li class="workflow-step" id="biz-05">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Skip steps and change states</span>
-              <p>Call the final step of a flow without the earlier ones. Try actions in the wrong state: cancel a delivered order, refund a refunded one, use a reward before the referral is verified.</p>
+              <span class="step-title"><span class="check-id">BIZ-05</span>Skip steps</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Record a multi-step flow, for example verify phone &rarr; claim bonus, or cart &rarr; pay &rarr; confirm. Call the last step directly.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the flow completes without the earlier steps.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the server refuses with a state error.</p>
             </div>
           </li>
-          <li class="workflow-step">
+          <li class="workflow-step" id="biz-06">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Check every endpoint that touches the rule</span>
-              <p>"Add to cart" may check the max, while "update cart line", the mobile API or an old API version does not. Test the rule on each one.</p>
+              <span class="step-title"><span class="check-id">BIZ-06</span>Actions in the wrong state</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Cancel a delivered order, refund a refunded one, review a product User A never bought, use a reward before the referral is verified.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>any of them is accepted.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>each is refused because of the object's state.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="biz-07">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">BIZ-07</span>The same rule on every endpoint</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Find every endpoint that can trigger the rule: add, update, import, the mobile API, older versions. Repeat BIZ-01 on each.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>one endpoint skips the rule.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>they all enforce it.</p>
             </div>
           </li>
         </ol>
+        <h3 id="biz-evidence">Evidence to capture</h3>
+        <ul>
+          <li>The rule, quoted from the app (pricing page, FAQ, error message), and the normal "blocked" reply.</li>
+          <li>The edited request that got past it, and the effect in the account: two rewards, six tickets, the booking in "My bookings".</li>
+          <li>For BIZ-02: count, bytes and time for the normal and the edited request. One request is enough; do not repeat it.</li>
+          <li>The test records you created, so the client can remove them.</li>
+        </ul>
+        <h3 id="biz-fix">For developers</h3>
+        <p><strong>Principle:</strong> Enforce each business rule on the server, at the final step, keyed on the verified account, and let the database refuse duplicates.</p>
+        <div class="code-block">
+          <div class="code-block-header"><span>SQL and Python — database backstop and a server-side cap</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>-- SQL: one referral bonus per new user, even if application code has a gap.
+ALTER TABLE referral_bonuses
+  ADD CONSTRAINT one_bonus_per_new_user UNIQUE (new_user_id);
+
+# Python: clamp the page size on the server. The client's number is only a wish.
+limit = max(1, min(int(request.args.get("limit", 20)), 50))</code></pre>
+        </div>
+        <p>OWASP guidance: <a href="https://cheatsheetseries.owasp.org/cheatsheets/Business_Logic_Security_Cheat_Sheet.html" target="_blank" rel="noopener">Business Logic Security Cheat Sheet</a>. More fixes are listed under Remediation Guidance below.</p>
+        <p class="related-checklists"><strong>Related checklists:</strong> <a href="#checklist-date-manipulation">Date manipulation</a> &middot; <a href="race-condition-exploits.html">Race conditions</a> &middot; <a href="price-manipulation.html">Price manipulation</a> &middot; <a href="../api/bopla.html#ma-05">BOPLA write side (state fields)</a></p>
       </section>
 
       <section class="section">
         <h2 id="checklist-date-manipulation">Step-by-Step: Date Manipulation Checklist</h2>
+        <p>Eight checks for any date or time the client sends. To find them, search Burp history for <code>date</code>, <code>time</code>, <code>from</code>, <code>to</code>, <code>start</code>, <code>end</code>, <code>expires</code>, <code>until</code>, <code>tz</code>, and 10- or 13-digit numbers (Unix time in seconds or milliseconds).</p>
+        <table class="detect-table">
+          <thead><tr><th>Mapping</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td>Checklist</td><td><code>DATE</code> on page <code>business-constraints</code>; checks <code>DATE-01</code> to <code>DATE-08</code></td></tr>
+            <tr><td>WSTG</td><td><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/10-Business_Logic_Testing/01-Test_Business_Logic_Data_Validation" target="_blank" rel="noopener">WSTG-v42-BUSL-01 Test Business Logic Data Validation</a> (same ID in latest)<br><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/10-Business_Logic_Testing/04-Test_for_Process_Timing" target="_blank" rel="noopener">WSTG-v42-BUSL-04 Test for Process Timing</a> (same ID in latest)</td></tr>
+            <tr><td>API Top 10</td><td><a href="https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/" target="_blank" rel="noopener">API4:2023 Unrestricted Resource Consumption</a> for unbounded date ranges; otherwise no separate entry</td></tr>
+            <tr><td>Top 10</td><td><a href="https://top10.owasp.org/2025/A06_2025-Insecure_Design/" target="_blank" rel="noopener">A06:2025 Insecure Design</a></td></tr>
+            <tr><td>CWE</td><td>CWE-602 Client-Side Enforcement of Server-Side Security; CWE-807 Reliance on Untrusted Inputs in a Security Decision</td></tr>
+            <tr><td>Last reviewed</td><td>2026-11-30</td></tr>
+          </tbody>
+        </table>
+        <h3 id="date-before">Before you start</h3>
+        <ul>
+          <li>User A (and User B for shared things such as bookings), and an Admin account to see the stored records.</li>
+          <li>The time rules: trial length, booking window, history limit per plan, refund window, coupon expiry.</li>
+          <li>Burp Repeater and Intruder (the date payload list is under Example Payloads), curl and jq.</li>
+        </ul>
+        <h3 id="date-checks">Checks, cheapest first</h3>
         <ol class="workflow-steps">
-          <li class="workflow-step">
+          <li class="workflow-step" id="date-01">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Find every date or time the client sends</span>
-              <p>Search Burp history for <code>date</code>, <code>time</code>, <code>from</code>, <code>to</code>, <code>start</code>, <code>end</code>, <code>expires</code>, <code>until</code>, <code>tz</code>, <code>timestamp</code>, and for values like <code>2026-</code> or 10 and 13 digit numbers (Unix time in seconds and milliseconds).</p>
+              <span class="step-title"><span class="check-id">DATE-01</span>The client sends "now"</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Find requests that carry the current time (<code>clientTime</code>, <code>timestamp</code>, <code>createdAt</code>, <code>requestedAt</code>). Move it days into the past or the future.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the server uses your time: the record is stored with it, or a deadline check passes that should fail.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the value is ignored and the server's own clock is used.</p>
             </div>
           </li>
-          <li class="workflow-step">
+          <li class="workflow-step" id="date-02">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Stretch date ranges</span>
-              <p>Widen <code>from</code> and <code>to</code> step by step: a month, a year, then <code>1970-01-01</code> to <code>9999-12-31</code>. Watch the result count and the response time. Also try <code>to</code> before <code>from</code>, and the same date for both. Stop as soon as you see no limit.</p>
+              <span class="step-title"><span class="check-id">DATE-02</span>Stretch a date range</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Widen <code>from</code>/<code>to</code> step by step: a month, a year, then <code>1970-01-01</code> to <code>9999-12-31</code>. One request each; note count, size and time.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>data outside the allowed window comes back, or the result is huge and slow.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the range is rejected or clamped to a maximum.</p>
             </div>
           </li>
-          <li class="workflow-step">
+          <li class="workflow-step" id="date-03">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Move dates past the allowed window</span>
-              <p>Book in the past or far in the future. Ask a free plan for history beyond its 7 days. Set a trial or subscription <code>startDate</code> to a later date, or an <code>expiresAt</code> to next year.</p>
+              <span class="step-title"><span class="check-id">DATE-03</span>Inverted and half-open ranges</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Send <code>to</code> before <code>from</code>, the same date for both, and only one of the two.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the server errors with a stack trace, returns everything, or skips a rule.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>it returns a clean <code>400</code> or applies a safe default.</p>
             </div>
           </li>
-          <li class="workflow-step">
+          <li class="workflow-step" id="date-04">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Play with time zones and formats</span>
-              <p>Change a time zone field or offset (<code>+14:00</code> is the furthest ahead, <code>-12:00</code> the furthest behind) to stretch a deadline. Try odd values: <code>2026-02-30</code>, year <code>9999</code>, a negative Unix time, milliseconds where seconds are expected.</p>
+              <span class="step-title"><span class="check-id">DATE-04</span>Outside the allowed window</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Book in the past or far in the future. Ask a free plan for history beyond its limit.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the booking is created, or the extra history is returned.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>it is refused.</p>
             </div>
           </li>
-          <li class="workflow-step">
+          <li class="workflow-step" id="date-05">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Check mobile apps for device-clock rules</span>
-              <p>If a mobile app decides "trial over" by itself, changing the phone's clock may restart it. Check whether the server checks too, by calling the paid API directly after the trial ends.</p>
+              <span class="step-title"><span class="check-id">DATE-05</span>Entitlement dates sent by the client</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Look for <code>startDate</code>, <code>expiresAt</code>, <code>validUntil</code> or <code>trialEnds</code> in trial, subscription and coupon requests. Move them later.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the trial, plan or coupon lasts longer than the rule allows.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the field is ignored; the server sets the dates.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="date-06">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">DATE-06</span>Time zone tricks</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>On deadline-based actions, change a time zone field or offset to the extremes: <code>+14:00</code>, <code>-12:00</code>, <code>Pacific/Kiritimati</code>.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a deadline stretches past the rule.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the server judges deadlines in UTC or in the rule's own time zone.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="date-07">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">DATE-07</span>Odd values and formats</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Try <code>2026-02-30</code>, <code>2026-13-01</code>, year <code>9999</code>, a negative Unix time, and milliseconds where seconds are expected.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>an impossible date rolls over and gets past a rule, or the server crashes with a stack trace.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>each is rejected with a clean validation error.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="date-08">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">DATE-08</span>Device clock (mobile apps)</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>After a mobile trial ends, set the phone's clock back and reopen the app. Then call a paid API directly with User A's token.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the paid API answers.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the app may unlock its own screens, but the server refuses the paid API. Report the client-only part as low.</p>
             </div>
           </li>
         </ol>
+        <h3 id="date-evidence">Evidence to capture</h3>
+        <ul>
+          <li>The time rule, quoted from the app.</li>
+          <li>The normal request, then the edited one, with the date change marked.</li>
+          <li>The effect: the stored record (seen from Admin), the extra rows, the extended plan, or count, size and time for a range.</li>
+        </ul>
+        <h3 id="date-fix">For developers</h3>
+        <p><strong>Principle:</strong> Use the server's clock for every time-based decision, parse dates strictly, and cap every range.</p>
+        <div class="code-block">
+          <div class="code-block-header"><span>Python — strict parsing, capped range, server clock</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>from datetime import date, datetime, timedelta, timezone
+
+MAX_RANGE = timedelta(days=31)
+
+def parse_range(params):
+    start = date.fromisoformat(params["date_from"])   # rejects 2026-02-30
+    end = date.fromisoformat(params["date_to"])
+    if end &lt; start or end - start &gt; MAX_RANGE:
+        raise ValueError("The range must be 31 days or less.")
+    return start, end
+
+# Trials start and end on the server's clock, never on a date the client sent.
+trial_ends = datetime.now(timezone.utc) + timedelta(days=14)</code></pre>
+        </div>
+        <p>OWASP guidance: <a href="https://cheatsheetseries.owasp.org/cheatsheets/Business_Logic_Security_Cheat_Sheet.html" target="_blank" rel="noopener">Business Logic Security Cheat Sheet</a> and <a href="https://cheatsheetseries.owasp.org/cheatsheets/Input_Validation_Cheat_Sheet.html" target="_blank" rel="noopener">Input Validation Cheat Sheet</a>. More fixes are listed under Remediation Guidance below.</p>
+        <p class="related-checklists"><strong>Related checklists:</strong> <a href="#checklist-business-constraints">Business constraint bypass</a> &middot; <a href="../api/bopla.html#ma-05">BOPLA write side (MA-05)</a> &middot; <a href="race-condition-exploits.html">Race conditions</a></p>
       </section>
 
       <section class="section">
-        <h2>Example Payloads</h2>
+        <h2 id="example-payloads">Example Payloads</h2>
         <div class="code-block">
           <div class="code-block-header"><span>Page-size limit check (count results, time the request)</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code>for n in 20 100 1000; do
@@ -218,7 +360,7 @@ Authorization: Bearer &lt;TOKEN&gt;
       </section>
 
       <section class="section">
-        <h2>Burp Suite Walkthrough: A Date Range With No Limit</h2>
+        <h2 id="burp-suite-walkthrough-a-date-range-with-no-limit">Burp Suite Walkthrough: A Date Range With No Limit</h2>
         <p>The products page has a date filter. Its date picker only allows the last 30 days. Here is the request behind it, first as the page sends it, then edited in Repeater.</p>
         <div class="burp-walkthrough">
           <div>
@@ -258,7 +400,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>Different On Different Tech Stacks</h2>
+        <h2 id="different-on-different-tech-stacks">Different On Different Tech Stacks</h2>
         <div class="stack-grid">
           <div class="stack-card">
             <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Django REST Framework</div>
@@ -280,7 +422,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>Detection Tips</h2>
+        <h2 id="detection-tips">Detection Tips</h2>
         <table class="detect-table">
           <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
           <tbody>
@@ -294,18 +436,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2 id="confirm-business-constraints">How To Confirm It Is Real</h2>
-        <ul>
-          <li><strong>Show the rule, then the break.</strong> Quote the rule (pricing page, error message, docs) and show the normal block. Then show your edited request getting past it.</li>
-          <li><strong>Show the effect in the account.</strong> Two rewards in the wallet, 6 tickets in the order, a booking dated 2019 visible in "My bookings". A <code>200</code> alone is not enough.</li>
-          <li><strong>For ranges and page sizes, show size and time.</strong> "Max 50 per page by design, 184,220 returned in one request, 9.8 s instead of 0.1 s." One request is enough evidence.</li>
-          <li><strong>Separate it from a race condition.</strong> If the limit only breaks when requests are sent at the same moment, it belongs on the <a href="race-condition-exploits.html">race condition page</a>. If it breaks one request at a time, it is a missing server check.</li>
-          <li><strong>Undo your test.</strong> Cancel test orders and bookings, and tell the client which test records to remove.</li>
-        </ul>
-      </section>
-
-      <section class="section">
-        <h2>Defenses That Fail</h2>
+        <h2 id="defenses-that-fail">Defenses That Fail</h2>
         <ul>
           <li><strong>Screen-only limits</strong> &mdash; <code>max</code> on an input, disabled dates in a picker, a hidden "claim" button.</li>
           <li><strong>Checking on one endpoint only</strong> &mdash; "add" checks the rule, "update" and "import" do not.</li>
@@ -316,7 +447,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>Remediation Guidance</h2>
+        <h2 id="remediation-guidance">Remediation Guidance</h2>
         <ul>
           <li>Enforce every business rule on the server, at the final step, for every endpoint that can trigger the action.</li>
           <li>Key limits on the verified account (and payment method or phone where it matters), not on session or device. Store "already used" facts in the database with a unique constraint.</li>
@@ -328,18 +459,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>OWASP Mapping</h2>
-        <table class="detect-table">
-          <thead><tr><th>Bug</th><th>IDs</th></tr></thead>
-          <tbody>
-            <tr><td>Limits</td><td><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/10-Business_Logic_Testing/05-Test_Number_of_Times_a_Function_Can_Be_Used_Limits" target="_blank" rel="noopener">WSTG-BUSL-05 Number of Times a Function Can Be Used Limits</a>, <a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/10-Business_Logic_Testing/01-Test_Business_Logic_Data_Validation" target="_blank" rel="noopener">WSTG-BUSL-01 Business Logic Data Validation</a>, <a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/10-Business_Logic_Testing/06-Testing_for_the_Circumvention_of_Work_Flows" target="_blank" rel="noopener">WSTG-BUSL-06 Circumvention of Work Flows</a>; <a href="https://owasp.org/API-Security/editions/2023/en/0xa6-unrestricted-access-to-sensitive-business-flows/" target="_blank" rel="noopener">API6:2023 Unrestricted Access to Sensitive Business Flows</a>; <a href="https://top10.owasp.org/2025/A06_2025-Insecure_Design/" target="_blank" rel="noopener">A06:2025 Insecure Design</a>; CWE-840, CWE-841</td></tr>
-            <tr><td>Dates</td><td>WSTG-BUSL-01 Business Logic Data Validation, <a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/10-Business_Logic_Testing/04-Test_for_Process_Timing" target="_blank" rel="noopener">WSTG-BUSL-04 Process Timing</a>; <a href="https://owasp.org/API-Security/editions/2023/en/0xa4-unrestricted-resource-consumption/" target="_blank" rel="noopener">API4:2023 Unrestricted Resource Consumption</a> (unbounded ranges) and API6:2023; A06:2025 Insecure Design; CWE-20</td></tr>
-          </tbody>
-        </table>
-      </section>
-
-      <section class="section">
-        <h2>Reference Links</h2>
+        <h2 id="reference-links">Reference Links</h2>
         <ul class="ref-list">
           <li><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/10-Business_Logic_Testing/" target="_blank" rel="noopener">OWASP WSTG v4.2 — Business Logic Testing</a><span class="ref-source">OWASP</span></li>
           <li><a href="https://owasp.org/API-Security/editions/2023/en/0xa6-unrestricted-access-to-sensitive-business-flows/" target="_blank" rel="noopener">OWASP API Security Top 10 — API6:2023 Unrestricted Access to Sensitive Business Flows</a><span class="ref-source">OWASP</span></li>
@@ -347,7 +467,7 @@ Content-Type: application/json
         </ul>
       </section>
       <section class="related-pages">
-        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <h2 id="related-pages"><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
         <div class="related-grid"><a class="related-card" href="price-manipulation.html"><span>Price Manipulation &amp; Cart Tampering</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="race-condition-exploits.html"><span>Race Condition Exploits</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../api/bopla.html"><span>BOPLA: Mass Assignment &amp; Excessive Data Exposure</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../guide/logic-checklists.html"><span>Checklists: 11 Bugs Scanners Miss</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
       </section>
 

@@ -38,7 +38,7 @@
       </div>
 
       <section class="section">
-        <h2>Why Scanners Miss These</h2>
+        <h2 id="why-scanners-miss-these">Why Scanners Miss These</h2>
         <p>
           A scanner sends known bad input and looks for known bad output: an SQL error, a reflected script,
           a slow response. The 11 bugs below send <em>normal-looking</em> requests. The only thing wrong is
@@ -55,7 +55,7 @@
       </section>
 
       <section class="section">
-        <h2>Before You Start</h2>
+        <h2 id="before-you-start">Before You Start</h2>
         <ol class="workflow-steps">
           <li class="workflow-step">
             <span class="step-num"></span>
@@ -92,26 +92,28 @@
       <section class="section">
         <h2 id="at-a-glance">The 11 Bugs at a Glance</h2>
         <table class="detect-table">
-          <thead><tr><th style="width:3em">#</th><th>Bug</th><th>Full checklist</th><th>OWASP IDs</th></tr></thead>
+          <thead><tr><th style="width:3em">#</th><th>Bug</th><th>Checklist</th><th>Main IDs</th></tr></thead>
           <tbody>
-            <tr><td>1</td><td>Broken JWT</td><td><a href="../api/jwt.html#checklist-jwt">JWT Attacks &rarr; 9-step checklist</a></td><td>WSTG-SESS-10 (latest), API2:2023, A07:2025</td></tr>
-            <tr><td>2</td><td>Brute-force login</td><td><a href="../web/brute-force-login.html#checklist-brute-force">Brute-Force Login &amp; Weak Lockout</a></td><td>WSTG-ATHN-03 (v4.2), WSTG-IDNT-04, API2:2023, A07:2025</td></tr>
-            <tr><td>3</td><td>CSRF</td><td><a href="../web/csrf.html#checklist-csrf">Cross-Site Request Forgery</a></td><td>WSTG-SESS-05, A01:2025</td></tr>
-            <tr><td>4</td><td>BOPLA</td><td><a href="../api/bopla.html#checklist-bopla">BOPLA page</a></td><td>API3:2023, A01:2025</td></tr>
-            <tr><td>5</td><td>Vertical access control</td><td><a href="../web/access-control.html#checklist-vertical">Vertical Access Control &amp; BFLA</a></td><td>WSTG-ATHZ-03, WSTG-ATHZ-02, A01:2025</td></tr>
-            <tr><td>6</td><td>Function-level access (BFLA)</td><td><a href="../web/access-control.html#checklist-bfla">Vertical Access Control &amp; BFLA</a></td><td>API5:2023, WSTG-APIT-04 (latest)</td></tr>
-            <tr><td>7</td><td>Mass assignment</td><td><a href="../api/bopla.html#checklist-mass-assignment">BOPLA page</a></td><td>API3:2023, WSTG-APIT-07 / WSTG-INJT-19 (latest)</td></tr>
-            <tr><td>8</td><td>Business constraint bypass</td><td><a href="../logic/business-constraints.html#checklist-business-constraints">Business Constraint Bypass &amp; Date Manipulation</a></td><td>WSTG-BUSL-05, WSTG-BUSL-01, API6:2023, A06:2025</td></tr>
-            <tr><td>9</td><td>ID enumeration</td><td><a href="../web/idor.html#id-enumeration">IDOR &rarr; ID enumeration</a></td><td>WSTG-ATHZ-04, WSTG-IDNT-04, API1:2023</td></tr>
-            <tr><td>10</td><td>Date manipulation</td><td><a href="../logic/business-constraints.html#checklist-date-manipulation">Business Constraint Bypass &amp; Date Manipulation</a></td><td>WSTG-BUSL-01, WSTG-BUSL-04, API4:2023</td></tr>
-            <tr><td>11</td><td>Excessive data exposure</td><td><a href="../api/bopla.html#checklist-excessive-data-exposure">BOPLA page</a></td><td>API3:2023, WSTG-APIT-03 (latest)</td></tr>
+            <tr><td>1</td><td>Broken JWT</td><td><a href="../api/jwt.html#checklist-jwt">JWT-01 to JWT-11</a></td><td>WSTG-SESS-10 (latest only), API2:2023, CWE-347</td></tr>
+            <tr><td>2</td><td>Brute-force login</td><td><a href="../web/brute-force-login.html#checklist-brute-force">BF-01 to BF-09</a></td><td>WSTG-v42-ATHN-03, API2:2023, CWE-307</td></tr>
+            <tr><td>3</td><td>CSRF</td><td><a href="../web/csrf.html#checklist-csrf">CSRF-01 to CSRF-08</a></td><td>WSTG-v42-SESS-05, A01:2025, CWE-352</td></tr>
+            <tr><td>4</td><td>BOPLA (parent of 7 and 11)</td><td><a href="../api/bopla.html#checklist-bopla">EDE + MA</a></td><td>API3:2023, WSTG-APIT-03 and APIT-07 (latest only), CWE-213, CWE-915</td></tr>
+            <tr><td>5</td><td>Vertical access control</td><td><a href="../web/access-control.html#checklist-vertical">VAC-01 to VAC-06</a></td><td>WSTG-v42-ATHZ-03, A01:2025, CWE-269</td></tr>
+            <tr><td>6</td><td>Function-level access (BFLA)</td><td><a href="../web/access-control.html#checklist-bfla">BFLA-01 to BFLA-07</a></td><td>API5:2023, WSTG-v42-ATHZ-02, WSTG-APIT-04 (latest only), CWE-285</td></tr>
+            <tr><td>7</td><td>Mass assignment (BOPLA write side)</td><td><a href="../api/bopla.html#checklist-mass-assignment">MA-01 to MA-07</a></td><td>API3:2023, WSTG-APIT-07 (latest only), CWE-915</td></tr>
+            <tr><td>8</td><td>Business constraint bypass</td><td><a href="../logic/business-constraints.html#checklist-business-constraints">BIZ-01 to BIZ-07</a></td><td>WSTG-v42-BUSL-05, API6:2023, CWE-837, CWE-841</td></tr>
+            <tr><td>9a</td><td>ID enumeration: object IDs</td><td><a href="../web/idor.html#id-enumeration">IDE-01 to IDE-06</a></td><td>WSTG-v42-ATHZ-04, API1:2023, CWE-639</td></tr>
+            <tr><td>9b</td><td>ID enumeration: accounts</td><td><a href="../web/brute-force-login.html#checklist-account-enumeration">AE-01 to AE-06</a></td><td>WSTG-v42-IDNT-04, CWE-204</td></tr>
+            <tr><td>10</td><td>Date manipulation</td><td><a href="../logic/business-constraints.html#checklist-date-manipulation">DATE-01 to DATE-08</a></td><td>WSTG-v42-BUSL-01, WSTG-v42-BUSL-04, CWE-602, CWE-807</td></tr>
+            <tr><td>11</td><td>Excessive data exposure (BOPLA read side)</td><td><a href="../api/bopla.html#checklist-excessive-data-exposure">EDE-01 to EDE-06</a></td><td>API3:2023, WSTG-APIT-03 (latest only), CWE-213</td></tr>
           </tbody>
         </table>
-        <p>WSTG IDs are from the stable v4.2 release unless marked "latest". The "latest" draft renumbers a few tests and adds API and JWT tests that v4.2 does not have. Each full page links the exact test.</p>
+        <p>"ID enumeration" is really two bugs, so it has two checklists: guessable <em>object</em> IDs (9a) and which <em>accounts</em> exist (9b). BOPLA (4) is the parent of mass assignment (7, write side) and excessive data exposure (11, read side); no check is repeated between them.</p>
+        <p>WSTG IDs change between versions, so v4.2 IDs use OWASP's versioned form <code>WSTG-v42-XXXX-NN</code>, as the WSTG README recommends. "Latest only" means the test exists only in the unreleased latest draft. Each checklist starts with a full mapping table with links, and every check has a stable ID you can link to, such as <code>jwt.html#jwt-03</code>.</p>
       </section>
 
       <section class="section">
-        <h2>Login and Tokens</h2>
+        <h2 id="login-and-tokens">Login and Tokens</h2>
 
         <h3>1. Broken JWT</h3>
         <p>The server trusts a login token it should reject: unsigned, wrongly signed, or signed with a key the attacker chose.</p>
@@ -131,6 +133,15 @@
         </ul>
         <p><strong>Confirm:</strong> show the count and the success after it. <strong>Fix:</strong> per-account throttling with growing delays, MFA, same reply for unknown users. <a href="../web/brute-force-login.html#checklist-brute-force">Full checklist &rarr;</a></p>
 
+        <h3>9b. ID enumeration: accounts</h3>
+        <p>Login, reset and sign-up pages answer differently for real and fake accounts, so attackers learn which emails to target.</p>
+        <ul>
+          <li>Compare the replies for a real and a made-up user on login, forgot-password and sign-up.</li>
+          <li>Time both with a long password, several runs each.</li>
+          <li>Look for "does this user exist?" lookup endpoints.</li>
+        </ul>
+        <p><strong>Confirm:</strong> a stable difference, shown side by side. <strong>Fix:</strong> one message and similar timing for both cases. <a href="../web/brute-force-login.html#checklist-account-enumeration">Full checklist &rarr;</a></p>
+
         <h3>3. CSRF</h3>
         <p>Another site makes the victim's browser send a state-changing request with their cookies.</p>
         <ul>
@@ -142,7 +153,7 @@
       </section>
 
       <section class="section">
-        <h2>Access Control</h2>
+        <h2 id="access-control">Access Control</h2>
 
         <h3>5. Vertical access control</h3>
         <p>A lower role reaches a higher role's pages or actions.</p>
@@ -162,8 +173,8 @@
         </ul>
         <p><strong>Confirm:</strong> the admin account sees the change happened. <strong>Fix:</strong> per-function, per-method permission rules in one place. <a href="../web/access-control.html#checklist-bfla">Full checklist &rarr;</a></p>
 
-        <h3>9. ID enumeration</h3>
-        <p>Predictable IDs, or different replies for real and fake IDs, let an attacker list what exists.</p>
+        <h3>9a. ID enumeration: object IDs</h3>
+        <p>Predictable record IDs, or different replies for real and fake IDs, let an attacker list which records exist.</p>
         <ul>
           <li>Compare IDs of objects you created. Counting numbers, UUID v1 and ObjectIds are guessable.</li>
           <li>Compare the reply for an existing and a missing ID (<code>403</code> vs <code>404</code>).</li>
@@ -173,7 +184,7 @@
       </section>
 
       <section class="section">
-        <h2>Data and Fields</h2>
+        <h2 id="data-and-fields">Data and Fields</h2>
 
         <h3>4. BOPLA</h3>
         <p>You may reach the object, but not every field in it. The server forgets the field-level rule.</p>
@@ -202,7 +213,7 @@
       </section>
 
       <section class="section">
-        <h2>Business Rules</h2>
+        <h2 id="business-rules">Business Rules</h2>
 
         <h3>8. Business constraint bypass</h3>
         <p>A business rule (one per customer, max quantity, page size, step order) lives only in the screen.</p>
@@ -224,7 +235,7 @@
       </section>
 
       <section class="section">
-        <h2>Writing The Report</h2>
+        <h2 id="writing-the-report">Writing The Report</h2>
         <ul>
           <li><strong>Name the accounts.</strong> "User A (normal, id 1002) deleted user B (id 2002) with the admin endpoint." Logic bugs are about who did what.</li>
           <li><strong>Show the rule and the break.</strong> Quote the role matrix or business rule, then the request that broke it, then the proof it worked.</li>
@@ -239,7 +250,7 @@
         </div>
 
       <section class="section">
-        <h2>Reference Links</h2>
+        <h2 id="reference-links">Reference Links</h2>
         <ul class="ref-list">
           <li><a href="https://wstg.owasp.org/v4.2/" target="_blank" rel="noopener">OWASP Web Security Testing Guide v4.2 (stable)</a><span class="ref-source">OWASP</span></li>
           <li><a href="https://wstg.owasp.org/latest/" target="_blank" rel="noopener">OWASP Web Security Testing Guide — latest draft</a><span class="ref-source">OWASP</span></li>
@@ -249,7 +260,7 @@
         </ul>
       </section>
       <section class="related-pages">
-        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <h2 id="related-pages"><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
         <div class="related-grid"><a class="related-card" href="methodology.html"><span>Where Do I Even Start? (Hunting Methodology)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="burp-suite-basics.html"><span>Burp Suite Explained Line-by-Line</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../web/access-control.html"><span>Vertical Access Control &amp; BFLA</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../api/bopla.html"><span>BOPLA: Mass Assignment &amp; Excessive Data Exposure</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
       </section>
 

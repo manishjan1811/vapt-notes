@@ -192,9 +192,19 @@
 
     document.body.insertBefore(banner, document.body.firstChild);
 
+    // The banner is sticky, so in-page links (#jwt-03, "On this page" chips)
+    // would land underneath it. Reserve its height as scroll padding.
+    function padForBanner() {
+      document.documentElement.style.scrollPaddingTop =
+        document.body.contains(banner) ? banner.offsetHeight + "px" : "";
+    }
+    padForBanner();
+    window.addEventListener("resize", padForBanner);
+
     document.getElementById("banner-dismiss-btn").addEventListener("click", function () {
       sessionStorage.setItem("vapt_banner_dismissed", "1");
       banner.remove();
+      padForBanner();
     });
   }
 

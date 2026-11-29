@@ -33,7 +33,7 @@
       </aside>
 
       <section class="section">
-        <h2>How the Attack Happens</h2>
+        <h2 id="how-the-attack-happens">How the Attack Happens</h2>
         <ol class="flow">
           <li class="flow-step who-victim"><span class="flow-who">1. Victim</span><span class="flow-what">Is already logged in to a website.</span></li>
           <li class="flow-step who-victim"><span class="flow-who">2. Victim</span><span class="flow-what">Opens a page the attacker made.</span></li>
@@ -49,7 +49,7 @@
 
 
       <section class="section">
-        <h2>Explanation</h2>
+        <h2 id="explanation">Explanation</h2>
         <p>
           CSRF tricks your logged-in browser into sending a request you never meant to send. Browsers
           attach your cookies to every request to a site, no matter which page asked for it. So a page
@@ -70,7 +70,7 @@
 
 
       <section class="section">
-        <h2>How It Works</h2>
+        <h2 id="how-it-works">How It Works</h2>
         <ul>
           <li><strong>Classic GET-based CSRF</strong> &mdash; an action that changes something is wired to a simple <code>GET</code> link, like <code>/delete-account?confirm=1</code>. The attacker only needs an <code>&lt;img&gt;</code> or <code>&lt;a&gt;</code> tag pointing at that link. The browser sends it with cookies attached as soon as the page loads.</li>
           <li><strong>Auto-submitting POST form</strong> &mdash; when the action needs a <code>POST</code> request, the attacker hosts a form on their own page. It submits itself the moment you open it.</li>
@@ -81,41 +81,133 @@
       </section>
 
       <section class="section">
-        <h2 id="checklist-csrf">Step-by-Step: How To Test For It</h2>
+        <h2 id="checklist-csrf">Step-by-Step: CSRF Checklist</h2>
+        <p>Eight checks, cheapest first. CSRF-01 and CSRF-02 tell you whether CSRF is possible at all. CSRF-03 to CSRF-07 find the gap. CSRF-08 proves it.</p>
+        <table class="detect-table">
+          <thead><tr><th>Mapping</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td>Checklist</td><td><code>CSRF</code> on page <code>csrf</code>; checks <code>CSRF-01</code> to <code>CSRF-08</code></td></tr>
+            <tr><td>WSTG</td><td><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/06-Session_Management_Testing/05-Testing_for_Cross_Site_Request_Forgery" target="_blank" rel="noopener">WSTG-v42-SESS-05 Testing for Cross Site Request Forgery</a> (same ID in latest)</td></tr>
+            <tr><td>API Top 10</td><td>No separate entry. APIs that send a bearer token in a header are not exposed this way; APIs that log in with cookies are.</td></tr>
+            <tr><td>Top 10</td><td><a href="https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/" target="_blank" rel="noopener">A01:2025 Broken Access Control</a> (CWE-352 is mapped here)</td></tr>
+            <tr><td>CWE</td><td>CWE-352 Cross-Site Request Forgery</td></tr>
+            <tr><td>Last reviewed</td><td>2026-11-30</td></tr>
+          </tbody>
+        </table>
+        <h3 id="csrf-before">Before you start</h3>
+        <ul>
+          <li>User A (attacker) and User B (victim): same role, in two different browsers or browser profiles.</li>
+          <li>A list of state-changing actions: change email or password, add a user, transfer, delete, change settings.</li>
+          <li>Burp Suite (the CSRF PoC generator is in Burp Pro) and somewhere to host a test page on a different origin, such as a local web server.</li>
+        </ul>
+        <h3 id="csrf-checks">Checks, cheapest first</h3>
         <ol class="workflow-steps">
-          <li class="workflow-step">
+          <li class="workflow-step" id="csrf-01">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Find an action that relies only on a cookie</span>
-              <p>Look at actions like changing an email, changing a password, moving money, or deleting something. Check if the only proof of login is a cookie. No custom header, no CSRF token anywhere.</p>
+              <span class="step-title"><span class="check-id">CSRF-01</span>Is the action proven by a cookie only?</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Look at the request behind each state-changing action and note how the user is identified.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the only proof of login is a cookie that the browser sends by itself, with no custom header and no token.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the login is sent in an <code>Authorization</code> header set by JavaScript. Browsers do not add that header to cross-site requests on their own.</p>
             </div>
           </li>
-          <li class="workflow-step">
+          <li class="workflow-step" id="csrf-02">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Remove the token and resend the request</span>
-              <p>If a CSRF token sits in the form or body, strip it out. Resend the request in Burp Repeater. If the server still accepts it, the token is never actually checked.</p>
+              <span class="step-title"><span class="check-id">CSRF-02</span>The session cookie's <code>SameSite</code> value</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Read the <code>Set-Cookie</code> header that creates the session.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>it says <code>SameSite=None</code>, or has no <code>SameSite</code> at all (Firefox and Safari then send it cross-site; Chromium treats it as <code>Lax</code>). This raises the risk; it is not a finding on its own.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>it is <code>Strict</code>, or <code>Lax</code> and no state-changing <code>GET</code> exists (see CSRF-05).</p>
             </div>
           </li>
-          <li class="workflow-step">
+          <li class="workflow-step" id="csrf-03">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Check the SameSite setting on the session cookie</span>
-              <p>Look at the <code>Set-Cookie</code> header in the response. <code>SameSite=Strict</code> or <code>Lax</code> already blocks many attacks on its own. A missing setting, or <code>SameSite=None</code>, is worth following up.</p>
+              <span class="step-title"><span class="check-id">CSRF-03</span>Token removed</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>In Repeater, remove the CSRF token (form field and header) and resend.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the action still succeeds.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the server rejects it.</p>
             </div>
           </li>
-          <li class="workflow-step">
+          <li class="workflow-step" id="csrf-04">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Build a small cross-origin proof</span>
-              <p>Host a small auto-submitting form, or a <code>fetch</code> call, on a different site. Check it really fires the action using a logged-in session. Test with a second real account in an incognito window, so you do not fool yourself.</p>
+              <span class="step-title"><span class="check-id">CSRF-04</span>Token blank, random, or from another session</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Send an empty token, then a random one, then a valid token taken from User B's session while logged in as User A.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>any of them is accepted.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>all are rejected. The token is tied to the session.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="csrf-05">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">CSRF-05</span>Method switch</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Resend the action as <code>GET</code> with the parameters in the URL. Also try <code>_method=</code> or the <code>X-HTTP-Method-Override</code> header.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the action runs over <code>GET</code> or through the override, and the token is not checked.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>it returns <code>405</code> or still demands the token.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="csrf-06">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">CSRF-06</span>Content type</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>For JSON endpoints, resend the body with <code>Content-Type: text/plain</code>, or as form data.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the action still works. A plain HTML form can send that without a CORS preflight.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the server insists on <code>application/json</code> and the app's CORS policy does not allow other origins.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="csrf-07">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">CSRF-07</span>Referer and Origin checks</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Remove the <code>Referer</code> and <code>Origin</code> headers. Then try a look-alike origin such as <code>https://example.com.attacker.test</code>.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the request is accepted without the headers, or with the look-alike.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>a missing or foreign origin is rejected.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="csrf-08">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">CSRF-08</span>Proof from another site, in a real browser</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Host an auto-submitting form (see Example Payloads) on a different origin. Open it in the browser where User B is logged in.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>User B's account really changes (log in as User B to check). Note the browser and version.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>every browser you tested refuses to send the cookie, or the server rejects the request.</p>
             </div>
           </li>
         </ol>
+        <h3 id="csrf-evidence">Evidence to capture</h3>
+        <ul>
+          <li>The <code>Set-Cookie</code> line for the session cookie.</li>
+          <li>The Repeater request that worked without a valid token, and its response.</li>
+          <li>The PoC HTML, the browser name and version, and User B's account before and after.</li>
+          <li>Why the action matters: an email change leads to account takeover; CSRF on logout or language is usually informational.</li>
+        </ul>
+        <h3 id="csrf-fix">For developers</h3>
+        <p><strong>Principle:</strong> Refuse state-changing requests that come from another site: check a session-bound token on every one, and add Fetch Metadata and <code>SameSite</code> as extra layers.</p>
+        <div class="code-block">
+          <div class="code-block-header"><span>Express — Fetch Metadata check plus a session-bound token</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>const crypto = require("crypto");
+const SAFE = new Set(["GET", "HEAD", "OPTIONS"]);
+
+app.use((req, res, next) =&gt; {
+  if (SAFE.has(req.method)) return next();
+  // Modern browsers send Sec-Fetch-Site. Cross-site state changes are refused.
+  const site = req.get("Sec-Fetch-Site");
+  if (site &amp;&amp; site !== "same-origin" &amp;&amp; site !== "none") return res.sendStatus(403);
+  // For every request, with or without the header: the token must match.
+  const sent = String(req.get("X-CSRF-Token") || "");
+  const expected = String(req.session.csrfToken || "");
+  const ok = sent.length &gt; 0 &amp;&amp; sent.length === expected.length &amp;&amp;
+    crypto.timingSafeEqual(Buffer.from(sent), Buffer.from(expected));
+  return ok ? next() : res.sendStatus(403);
+});</code></pre>
+        </div>
+        <p>OWASP guidance: <a href="https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html" target="_blank" rel="noopener">Cross-Site Request Forgery Prevention Cheat Sheet</a>. More fixes are listed under Remediation Guidance below.</p>
+        <p class="related-checklists"><strong>Related checklists:</strong> <a href="access-control.html#checklist-vertical">Vertical access control (CSRF in an admin's browser is a way up)</a> &middot; <a href="session-flaws.html">Session management flaws</a></p>
       </section>
 
       <section class="section">
-        <h2>Example Payloads</h2>
+        <h2 id="example-payloads">Example Payloads</h2>
         <p>Copy these into your own test file, on an app you are allowed to test. They are shown as text only. Nothing here runs by itself on this page.</p>
 
         <div class="code-block">
@@ -159,7 +251,7 @@
       </section>
 
       <section class="section">
-        <h2>Burp Suite Walkthrough: An Email-Change Endpoint With No CSRF Token</h2>
+        <h2 id="burp-suite-walkthrough-an-email-change-endpoint-with-no-csrf-token">Burp Suite Walkthrough: An Email-Change Endpoint With No CSRF Token</h2>
         <p>This endpoint changes the logged-in user's email. It checks nothing but the cookie:</p>
         <div class="burp-walkthrough">
           <div>
@@ -199,7 +291,7 @@ Set-Cookie: session_id=victimsessiontoken; Secure; SameSite=None</code></pre>
       </section>
 
       <section class="section">
-        <h2>Different On Different Tech Stacks</h2>
+        <h2 id="different-on-different-tech-stacks">Different On Different Tech Stacks</h2>
         <div class="stack-grid">
           <div class="stack-card">
             <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Django</div>
@@ -221,7 +313,7 @@ Set-Cookie: session_id=victimsessiontoken; Secure; SameSite=None</code></pre>
       </section>
 
       <section class="section">
-        <h2>Detection Tips</h2>
+        <h2 id="detection-tips">Detection Tips</h2>
         <table class="detect-table">
           <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
           <tbody>
@@ -235,18 +327,7 @@ Set-Cookie: session_id=victimsessiontoken; Secure; SameSite=None</code></pre>
       </section>
 
       <section class="section">
-        <h2 id="confirm-csrf">How To Confirm It Is Real</h2>
-        <ul>
-          <li><strong>Prove it from another site, in a real browser.</strong> Repeater replays are not CSRF proof, because Repeater sends whatever cookies you give it. Host the PoC page on a different origin, open it in a browser logged in as your test "victim" account, and let the browser send the request.</li>
-          <li><strong>Show the change in the victim account.</strong> Log in as the victim and show the email, setting or record really changed.</li>
-          <li><strong>Write down the browser and version.</strong> Chromium browsers treat a cookie without <code>SameSite</code> as <code>Lax</code>; Firefox and Safari do not. A PoC that only works in some browsers is still valid, but say which.</li>
-          <li><strong>Check the action matters.</strong> CSRF on "change email", "add admin" or "transfer" is serious. CSRF on "log out" or "change language" is usually low or informational.</li>
-          <li><strong>Do not confuse it with CORS.</strong> <code>Access-Control-Allow-Origin: *</code> alone is not CSRF. CSRF needs a state-changing request that the browser sends with the victim's cookies and that the server accepts without a token or origin check.</li>
-        </ul>
-      </section>
-
-      <section class="section">
-        <h2>Common WAF/Filter Bypasses</h2>
+        <h2 id="common-waf-filter-bypasses">Common WAF/Filter Bypasses</h2>
         <ul>
           <li><strong>Missing or weak Referer/Origin check</strong> &mdash; some apps check the <code>Referer</code> header instead of a token. Stripping that header, for example with a meta referrer policy, an HTTPS-to-HTTP downgrade, or a sandboxed iframe, can bypass the check if the server allows a missing header.</li>
           <li><strong>JSON CSRF tricks</strong> &mdash; using <code>enctype="text/plain"</code> or <code>multipart/form-data</code> to sneak a JSON-shaped body past endpoints that do not check <code>Content-Type</code> strictly.</li>
@@ -262,7 +343,7 @@ Set-Cookie: session_id=victimsessiontoken; Secure; SameSite=None</code></pre>
 
 
       <section class="section">
-        <h2>Remediation Guidance</h2>
+        <h2 id="remediation-guidance">Remediation Guidance</h2>
         <ul>
           <li>Use a unique, hard-to-guess token for each session (ideally each request). Put it in every data-changing form and check it against the session on the server.</li>
           <li>Set <code>SameSite=Lax</code> (or <code>Strict</code> for very sensitive cookies) on session cookies as extra safety. Use it together with tokens, not instead of them.</li>
@@ -275,20 +356,7 @@ Set-Cookie: session_id=victimsessiontoken; Secure; SameSite=None</code></pre>
       </section>
 
       <section class="section">
-        <h2>OWASP Mapping</h2>
-        <table class="detect-table">
-          <thead><tr><th>Standard</th><th>ID</th></tr></thead>
-          <tbody>
-            <tr><td>WSTG</td><td><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/06-Session_Management_Testing/05-Testing_for_Cross_Site_Request_Forgery" target="_blank" rel="noopener">WSTG-SESS-05 Testing for Cross Site Request Forgery</a> (same ID in v4.2 and "latest")</td></tr>
-            <tr><td>Top 10</td><td><a href="https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/" target="_blank" rel="noopener">A01:2025 Broken Access Control</a> (CWE-352 is mapped here)</td></tr>
-            <tr><td>API Top 10</td><td>No separate entry. APIs that send a bearer token in a header are not exposed in the same way. APIs that log in with cookies are, so test them like web forms.</td></tr>
-            <tr><td>CWE</td><td>CWE-352 Cross-Site Request Forgery</td></tr>
-          </tbody>
-        </table>
-      </section>
-
-      <section class="section">
-        <h2>Reference Links</h2>
+        <h2 id="reference-links">Reference Links</h2>
         <ul class="ref-list">
           <li><a href="https://cheatsheetseries.owasp.org/cheatsheets/Cross-Site_Request_Forgery_Prevention_Cheat_Sheet.html" target="_blank" rel="noopener">OWASP — Cross-Site Request Forgery Prevention Cheat Sheet</a><span class="ref-source">OWASP</span></li>
           <li><a href="https://owasp.org/www-community/attacks/csrf" target="_blank" rel="noopener">OWASP — CSRF</a><span class="ref-source">OWASP</span></li>
@@ -297,7 +365,7 @@ Set-Cookie: session_id=victimsessiontoken; Secure; SameSite=None</code></pre>
         </ul>
       </section>
       <section class="related-pages">
-        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <h2 id="related-pages"><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
         <div class="related-grid"><a class="related-card" href="xss.html"><span>Cross-Site Scripting (XSS)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="session-flaws.html"><span>Session Management Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="idor.html"><span>Insecure Direct Object Reference (IDOR)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../guide/logic-checklists.html"><span>Checklists: 11 Bugs Scanners Miss</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
       </section>
 

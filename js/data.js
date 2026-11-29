@@ -106,7 +106,7 @@ const PAGES = [
     category: "Web App Vulns",
     tags: ["#ssrf", "#owasp-top-10", "#2026", "#cloud"],
     path: "pages/web/ssrf.html",
-    lastUpdated: "2026-11-29",
+    lastUpdated: "2026-11-30",
     status: "full",
     severity: "Critical",
     difficulty: "Advanced"
@@ -349,7 +349,7 @@ const PAGES = [
     category: "Business Logic Flaws",
     tags: ["#business-logic", "#race-condition", "#toctou", "#2026"],
     path: "pages/logic/race-condition-exploits.html",
-    lastUpdated: "2026-10-02",
+    lastUpdated: "2026-11-30",
     status: "full",
     severity: "High",
     difficulty: "Advanced"
@@ -360,7 +360,7 @@ const PAGES = [
     category: "Business Logic Flaws",
     tags: ["#business-logic", "#idor", "#price-manipulation", "#2026"],
     path: "pages/logic/price-manipulation.html",
-    lastUpdated: "2026-10-02",
+    lastUpdated: "2026-11-30",
     status: "full",
     severity: "Medium",
     difficulty: "Beginner"

@@ -28,6 +28,15 @@ There is no build step. Each page is one HTML file.
 4. **Add a line to `changelog.html`.**
 5. **New technical words?** Add them to the `GLOSSARY` list in `js/glossary.js` with one plain sentence each.
 
+## Checklist pages
+
+The manual checklists (see `pages/guide/logic-checklists.html`) use a fixed block so tools such as GoLive Check can deep-link to them:
+
+- A mapping table first: WSTG IDs (write v4.2 IDs as `WSTG-v42-XXXX-NN` and mark tests that exist only in the latest draft), OWASP API Top 10, Top 10, CWE and a "last reviewed" date.
+- "Before you start", then the checks, cheapest first. Each check is an `<li class="workflow-step" id="jwt-03">` with a `check-id` chip and three lines: Do, Confirmed when, Not a bug when.
+- Evidence to capture, a developer fix (principle, a short snippet you wrote yourself, a link to the OWASP Cheat Sheet), and related checklists.
+- **Never renumber or reuse a check ID.** Add new checks at the end of the list, even if that breaks the cheapest-first order, and leave a retired ID out rather than giving it to a different check. Other tools link to these IDs.
+
 ## Writing rules
 
 - **Plain language.** Short sentences. Explain a term the first time you use it, or add it to the glossary.

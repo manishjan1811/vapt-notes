@@ -102,6 +102,13 @@
           Extended pages: <code>jwt.html</code> now has a 9-step checklist covering invalid signatures, <code>alg: none</code>, RS256 to HS256, weak secrets, <code>kid</code> injection and rogue <code>jwk</code> / <code>jku</code> / <code>x5u</code> / <code>x5c</code> keys; <code>idor.html</code> has an ID enumeration checklist (UUID v1, ObjectId timestamps, 403 vs 404 oracles); <code>csrf.html</code> has confirm steps and Fetch Metadata guidance. Cross-links added from the REST API, auth bypass, price manipulation and race condition pages. Six new glossary words.
           WSTG IDs use the stable v4.2 numbering, with the "latest" draft ID where it differs or where only the draft has the test (JWT, mass assignment, API tests).
         </div></div>
+        <div class="changelog-entry"><div class="date">2026-11-30</div><div class="desc">
+          <strong>Checklists rebuilt with stable check IDs.</strong>
+          Every one of the 11 checklists now starts with a mapping table (WSTG, OWASP API Top 10:2023, Top 10:2025, CWE, last reviewed), then "Before you start", then 6 to 11 checks in cheapest-first order. Each check has a stable ID and anchor (for example <code>jwt.html#jwt-03</code>) and reads "Do &rarr; Confirmed when &rarr; Not a bug when". Each checklist ends with the evidence to capture, a developer fix with a short original code snippet and a link to the matching OWASP Cheat Sheet, and related checklists. 89 checks in total.
+          BOPLA is now the parent of excessive data exposure (read side, <code>EDE</code>) and mass assignment (write side, <code>MA</code>), with no repeated checks. "ID enumeration" is split into object IDs (<code>IDE</code>, IDOR page) and accounts (<code>AE</code>, brute-force page). Vertical access control (<code>VAC</code>) covers climbing roles by any route; BFLA covers missing checks per API function and method; the two cross-link.
+          v4.2 WSTG IDs are written in OWASP's versioned form, such as <code>WSTG-v42-ATHN-03</code>; tests that exist only in the latest draft are marked. Every ID was checked against the WSTG source (latest tree and the v4.2 tag), and every CWE against MITRE.
+          Static <code>id</code>s on every section heading of these pages, and deep links now land exactly on a check after the "On this page" chips load. Fixed an old WSTG link on the price manipulation and race condition pages that redirected to the WSTG home page, and the SSRF page now points to A01:2025, where OWASP Top 10:2025 placed SSRF (CWE-918).
+        </div></div>
       </div>
 
       <footer class="site-footer">VAPT_Notes changelog — manually maintained, one line per page.</footer>

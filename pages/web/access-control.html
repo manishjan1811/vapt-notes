@@ -33,7 +33,7 @@
       </aside>
 
       <section class="section">
-        <h2>How the Attack Happens</h2>
+        <h2 id="how-the-attack-happens">How the Attack Happens</h2>
         <ol class="flow">
           <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Learns an admin page or API address.</span></li>
           <li class="flow-step who-attacker"><span class="flow-who">2. Attacker</span><span class="flow-what">Calls it with a normal user's login.</span></li>
@@ -48,7 +48,7 @@
       </div>
 
       <section class="section">
-        <h2>Explanation</h2>
+        <h2 id="explanation">Explanation</h2>
         <p>
           Access control has two directions. <strong>Horizontal</strong> means reaching another user's
           data at your own level. That is <a href="idor.html">IDOR / BOLA</a>. <strong>Vertical</strong>
@@ -69,7 +69,7 @@
         </div>
 
       <section class="section">
-        <h2>How It Works</h2>
+        <h2 id="how-it-works">How It Works</h2>
         <ul>
           <li><strong>Hidden, not protected</strong> &mdash; the admin menu is hidden for normal users, but <code>/admin</code> or <code>/api/admin/*</code> answers anyone who is logged in.</li>
           <li><strong>Role from the client</strong> &mdash; the server reads the role from a cookie (<code>role=user</code>), a request field (<code>"isAdmin":false</code>), a header, or an unsigned token. The user changes it.</li>
@@ -82,88 +82,220 @@
 
       <section class="section">
         <h2 id="checklist-vertical">Step-by-Step: Vertical Access Control Checklist</h2>
+        <p>Vertical access control is about <em>climbing roles by any route</em>: pages, role values, workflows, role-management features and files. A missing check on an individual API function or method is covered by the <a href="#checklist-bfla">BFLA checklist</a> below. Two more routes up are on other pages: a forged token role (<a href="../api/jwt.html#checklist-jwt">JWT checklist</a>) and a role field you can write (<a href="../api/bopla.html#ma-02">MA-02</a>).</p>
+        <table class="detect-table">
+          <thead><tr><th>Mapping</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td>Checklist</td><td><code>VAC</code> on page <code>access-control</code>; checks <code>VAC-01</code> to <code>VAC-06</code></td></tr>
+            <tr><td>WSTG</td><td><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/05-Authorization_Testing/03-Testing_for_Privilege_Escalation" target="_blank" rel="noopener">WSTG-v42-ATHZ-03 Testing for Privilege Escalation</a> (same ID in latest)<br><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/05-Authorization_Testing/02-Testing_for_Bypassing_Authorization_Schema" target="_blank" rel="noopener">WSTG-v42-ATHZ-02 Testing for Bypassing Authorization Schema</a> (same ID in latest)</td></tr>
+            <tr><td>API Top 10</td><td><a href="https://owasp.org/API-Security/editions/2023/en/0xa5-broken-function-level-authorization/" target="_blank" rel="noopener">API5:2023 Broken Function Level Authorization</a> when the route is an API call</td></tr>
+            <tr><td>Top 10</td><td><a href="https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/" target="_blank" rel="noopener">A01:2025 Broken Access Control</a></td></tr>
+            <tr><td>CWE</td><td>CWE-269 Improper Privilege Management; CWE-285 Improper Authorization</td></tr>
+            <tr><td>Last reviewed</td><td>2026-11-30</td></tr>
+          </tbody>
+        </table>
+        <h3 id="vac-before">Before you start</h3>
+        <ul>
+          <li>User A and User B (normal users, same role), an Admin account, and one account for every role in between (manager, support, seller).</li>
+          <li>A role matrix: roles across the top, admin pages and actions down the side, each marked allowed or not.</li>
+          <li>Burp Suite with the Autorize extension, and a list of admin routes from the JavaScript bundle, the API docs and the mobile app.</li>
+        </ul>
+        <h3 id="vac-checks">Checks, cheapest first</h3>
         <ol class="workflow-steps">
-          <li class="workflow-step">
+          <li class="workflow-step" id="vac-01">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Build a small role matrix</span>
-              <p>Make a table: roles across the top, actions down the side ("view all users", "change a role", "export data", "change settings"). Mark what each role should be able to do. Use the app's docs or ask the client. This table is your test plan and your proof.</p>
+              <span class="step-title"><span class="check-id">VAC-01</span>Admin pages by direct URL</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>As User A, and again logged out, open <code>/admin</code>, <code>/dashboard</code>, <code>/manage</code> and every admin route you found in the JavaScript.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a page shows real admin data, or the API calls behind it return admin data to User A.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>you get <code>401</code> or <code>403</code>, a redirect to login, or a single-page-app shell whose API calls all fail.</p>
             </div>
           </li>
-          <li class="workflow-step">
+          <li class="workflow-step" id="vac-02">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Browse every admin feature as admin, with Burp on</span>
-              <p>Click every admin page and button. Burp records each request. Highlight them in Proxy history so they are easy to find later.</p>
+              <span class="step-title"><span class="check-id">VAC-02</span>Role values the client controls</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Search requests, cookies, hidden form fields, local storage and headers for <code>role</code>, <code>isAdmin</code>, <code>group</code>, <code>level</code>, or headers like <code>X-User-Role</code>. Change one to a higher value.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the higher role's pages or actions open up.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the value is ignored; the server takes the role from its own session.</p>
             </div>
           </li>
-          <li class="workflow-step">
+          <li class="workflow-step" id="vac-03">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Replay each admin request with a normal user's session</span>
-              <p>Swap in the normal user's cookie or token and resend. Do it once more with no login at all. The Autorize extension does this for you: give it the low user's cookie, browse as admin, and it replays every request and colours the results.</p>
+              <span class="step-title"><span class="check-id">VAC-03</span>Gateway and path tricks</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>If a proxy blocks <code>/admin</code>, try <code>/Admin</code>, <code>/admin/</code>, <code>/admin;.json</code> and <code>/%61dmin</code>, and send <code>X-Original-URL: /admin</code> or <code>X-Rewrite-URL: /admin</code> on an allowed path.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>any variant reaches the admin page or API.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>every variant gets the same block.</p>
             </div>
           </li>
-          <li class="workflow-step">
+          <li class="workflow-step" id="vac-04">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Try direct URLs for admin pages</span>
-              <p>As the normal user, open <code>/admin</code>, <code>/dashboard</code>, <code>/manage</code> and any admin routes you found in the JavaScript. A full page with real admin data is a finding. A blank app shell is not. See "How To Confirm" below.</p>
+              <span class="step-title"><span class="check-id">VAC-04</span>Skip to the last step of a privileged workflow</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Record a multi-step admin flow as Admin, for example review &rarr; approve &rarr; publish. Replay only the last step with User A's session.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the last step succeeds for User A.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>it is refused because User A has neither the role nor the earlier steps.</p>
             </div>
           </li>
-          <li class="workflow-step">
+          <li class="workflow-step" id="vac-05">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Look for role values you can change</span>
-              <p>Search requests, cookies and tokens for <code>role</code>, <code>isAdmin</code>, <code>group</code>, <code>permissions</code> or <code>level</code>. Change one and see what opens up. Tokens are covered on the <a href="../api/jwt.html">JWT page</a>. Role fields in a profile update are covered on the <a href="../api/bopla.html">BOPLA page</a>.</p>
+              <span class="step-title"><span class="check-id">VAC-05</span>Role-management features</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>As User A, look for team, invite and settings pages. Try to change your own role, invite someone as admin, or accept an invite with the role value edited.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>User A ends up with, or hands out, a higher role.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>role choices are checked on the server against User A's own permissions.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="vac-06">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">VAC-06</span>Admin-only files and exports</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>As Admin, create reports, exports and backups and note their download URLs. Open them as User A and logged out.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the files download.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the links check the role, or are long, random and expire quickly.</p>
             </div>
           </li>
         </ol>
+        <h3 id="vac-evidence">Evidence to capture</h3>
+        <ul>
+          <li>The row of your role matrix that says User A must not reach this page or action.</li>
+          <li>User A's request (with User A's session) and the response with admin data, or the action's result.</li>
+          <li>For writes, the Admin account's view proving the change happened.</li>
+          <li>For VAC-03: the blocked request, and the variant that got through.</li>
+        </ul>
+        <h3 id="vac-fix">For developers</h3>
+        <p><strong>Principle:</strong> Deny by default. Every page, route and file states which roles may use it, and the server checks the role from its own session.</p>
+        <div class="code-block">
+          <div class="code-block-header"><span>Express — deny-by-default role check on the admin router</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>// The role comes from the server-side session, never from the request.
+const requireRole = (...roles) =&gt; (req, res, next) =&gt;
+  req.session.user &amp;&amp; roles.includes(req.session.user.role)
+    ? next()
+    : res.sendStatus(403);
+
+const admin = express.Router();
+admin.use(requireRole("admin"));      // covers every route added below
+admin.get("/users", listUsers);
+admin.delete("/users/:id", deleteUser);
+app.use("/api/admin", admin);</code></pre>
+        </div>
+        <p>OWASP guidance: <a href="https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html" target="_blank" rel="noopener">Authorization Cheat Sheet</a> and <a href="https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Testing_Automation_Cheat_Sheet.html" target="_blank" rel="noopener">Authorization Testing Automation Cheat Sheet</a>. More fixes are listed under Remediation Guidance below.</p>
+        <p class="related-checklists"><strong>Related checklists:</strong> <a href="#checklist-bfla">BFLA</a> &middot; <a href="../api/jwt.html#checklist-jwt">JWT</a> &middot; <a href="../api/bopla.html#checklist-mass-assignment">BOPLA write side</a> &middot; <a href="csrf.html#checklist-csrf">CSRF</a></p>
       </section>
 
       <section class="section">
         <h2 id="checklist-bfla">Step-by-Step: Function-Level Authorization (BFLA) Checklist</h2>
+        <p>BFLA is a missing check on <em>one API function or method</em>. That includes functions that belong to another group at the same level, like a buyer calling a seller endpoint. Climbing roles through pages, role values or workflows is in the <a href="#checklist-vertical">vertical access control checklist</a> above.</p>
+        <table class="detect-table">
+          <thead><tr><th>Mapping</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td>Checklist</td><td><code>BFLA</code> on page <code>access-control</code>; checks <code>BFLA-01</code> to <code>BFLA-07</code></td></tr>
+            <tr><td>WSTG</td><td><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/05-Authorization_Testing/02-Testing_for_Bypassing_Authorization_Schema" target="_blank" rel="noopener">WSTG-v42-ATHZ-02 Testing for Bypassing Authorization Schema</a> (same ID in latest)<br><a href="https://wstg.owasp.org/latest/16-API_Testing/04-API_Broken_Function_Level_Authorization" target="_blank" rel="noopener">WSTG-APIT-04 API Broken Function Level Authorization</a> (latest draft only, not in v4.2)</td></tr>
+            <tr><td>API Top 10</td><td><a href="https://owasp.org/API-Security/editions/2023/en/0xa5-broken-function-level-authorization/" target="_blank" rel="noopener">API5:2023 Broken Function Level Authorization</a></td></tr>
+            <tr><td>Top 10</td><td><a href="https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/" target="_blank" rel="noopener">A01:2025 Broken Access Control</a></td></tr>
+            <tr><td>CWE</td><td>CWE-285 Improper Authorization</td></tr>
+            <tr><td>Last reviewed</td><td>2026-11-30</td></tr>
+          </tbody>
+        </table>
+        <h3 id="bfla-before">Before you start</h3>
+        <ul>
+          <li>User A and User B (same role), an Admin account, and one account for each same-level group (buyer and seller, student and teacher).</li>
+          <li>The full API list: <code>/openapi.json</code>, <code>/swagger.json</code>, <code>/api-docs</code>, the JavaScript bundle and the mobile app.</li>
+          <li>Burp Suite with Autorize, and curl.</li>
+        </ul>
+        <h3 id="bfla-checks">Checks, cheapest first</h3>
         <ol class="workflow-steps">
-          <li class="workflow-step">
+          <li class="workflow-step" id="bfla-01">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Get the full list of API functions</span>
-              <p>Check <code>/openapi.json</code>, <code>/swagger.json</code> or <code>/api-docs</code>. Search the JavaScript bundle for <code>/api/</code>. Proxy the mobile app. Note names that sound privileged: <code>admin</code>, <code>internal</code>, <code>manage</code>, <code>export</code>, <code>bulk</code>, <code>approve</code>, <code>impersonate</code>, <code>refund</code>.</p>
+              <span class="step-title"><span class="check-id">BFLA-01</span>Replay every privileged API call</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Browse every admin feature as Admin with Autorize set to User A's token, and once more with no token.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a privileged call succeeds for User A or with no token. Confirm writes from the Admin account.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>every privileged call returns <code>401</code> or <code>403</code>, or the function is public by design.</p>
             </div>
           </li>
-          <li class="workflow-step">
+          <li class="workflow-step" id="bfla-02">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Call each privileged function with a low-privilege token</span>
-              <p>Use the exact request an admin would send, but with the normal user's token. Use your own second test account as the target of any change, such as the user to delete.</p>
+              <span class="step-title"><span class="check-id">BFLA-02</span>Method swap</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>On endpoints User A can read, send <code>PUT</code>, <code>PATCH</code> and <code>DELETE</code> to the same path, using User B's objects as targets.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a write or delete succeeds that this role should not have.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>it returns <code>401</code>, <code>403</code> or <code>405</code>.</p>
             </div>
           </li>
-          <li class="workflow-step">
+          <li class="workflow-step" id="bfla-03">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Swap the HTTP method on normal endpoints</span>
-              <p>If you can <code>GET /api/users/&lt;ID&gt;</code>, try <code>PUT</code>, <code>PATCH</code> and <code>DELETE</code> on the same path. Also try <code>GET /api/users</code> (the whole list) next to <code>GET /api/users/me</code>.</p>
+              <span class="step-title"><span class="check-id">BFLA-03</span>One item vs the whole collection</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Next to <code>GET /api/users/me</code>, try <code>GET /api/users</code>, <code>/api/users/export</code> and <code>/api/users/search?q=</code>.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>User A gets the whole list, or an export meant for admins.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the collection call is refused, or returns only User A.</p>
             </div>
           </li>
-          <li class="workflow-step">
+          <li class="workflow-step" id="bfla-04">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Guess the admin twin of a user endpoint</span>
-              <p>If <code>/api/v1/users/me/orders</code> exists, try <code>/api/v1/admin/orders</code> or <code>/api/v1/orders/all</code>. Change <code>/user/</code> to <code>/admin/</code> in the path. Try older API versions too.</p>
+              <span class="step-title"><span class="check-id">BFLA-04</span>Admin twins and old versions</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Change <code>/user/</code> to <code>/admin/</code> in paths, and <code>/v2/</code> to <code>/v1/</code>, <code>/internal/</code> or <code>/beta/</code>.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a twin or older version answers User A with data or an action.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the twin does not exist, or applies the same check.</p>
             </div>
           </li>
-          <li class="workflow-step">
+          <li class="workflow-step" id="bfla-05">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Check functions between same-level roles</span>
-              <p>In apps with buyers and sellers, students and teachers, or patients and doctors, call one role's functions with the other role's token. These cross-role bugs are often missed, because nobody thinks of them as "admin".</p>
+              <span class="step-title"><span class="check-id">BFLA-05</span>Function picked by a parameter</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Look for <code>action=</code>, <code>op=</code>, <code>cmd=</code>, <code>?admin=true</code>, RPC-style method names and GraphQL mutations. Switch to a privileged value.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the privileged function runs for User A.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>it is refused.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="bfla-06">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">BFLA-06</span>Same-level, cross-group functions</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Call one group's functions with the other group's token: a buyer calling "change payout account", a student calling "edit grades".</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the call succeeds.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>it is refused.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="bfla-07">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">BFLA-07</span>Batch and bulk endpoints</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>If the API accepts batches (<code>/api/batch</code>, arrays of operations, several GraphQL operations), put one privileged operation inside an otherwise allowed batch.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the privileged operation runs.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>each operation in the batch is checked on its own.</p>
             </div>
           </li>
         </ol>
+        <h3 id="bfla-evidence">Evidence to capture</h3>
+        <ul>
+          <li>The API call, the role of the token used, and the response.</li>
+          <li>Proof of the effect from the Admin account, for example the deleted test user now returns <code>404</code>.</li>
+          <li>For BFLA-06: which group owns the function and which group called it.</li>
+        </ul>
+        <h3 id="bfla-fix">For developers</h3>
+        <p><strong>Principle:</strong> Check permission per function and per HTTP method, in one place, using a rule table where a missing entry means "denied".</p>
+        <div class="code-block">
+          <div class="code-block-header"><span>Python — one permission table; anything missing is denied</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code># Which roles may call each function. Anything not listed is refused.
+PERMISSIONS = {
+    ("GET",    "/api/users/&lt;id&gt;"):           {"admin", "support"},
+    ("DELETE", "/api/users/&lt;id&gt;"):           {"admin"},
+    ("POST",   "/api/payouts/&lt;id&gt;/account"): {"seller"},
+}
+
+def authorize(method: str, route: str, role: str) -&gt; bool:
+    return role in PERMISSIONS.get((method, route), set())</code></pre>
+        </div>
+        <p>OWASP guidance: <a href="https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html" target="_blank" rel="noopener">Authorization Cheat Sheet</a>. More fixes are listed under Remediation Guidance below.</p>
+        <p class="related-checklists"><strong>Related checklists:</strong> <a href="#checklist-vertical">Vertical access control</a> &middot; <a href="idor.html#id-enumeration">ID enumeration: object IDs</a> &middot; <a href="../api/bopla.html#checklist-bopla">BOPLA</a></p>
       </section>
 
       <section class="section">
-        <h2>Example Payloads</h2>
+        <h2 id="example-payloads">Example Payloads</h2>
         <div class="code-block">
           <div class="code-block-header"><span>Admin function with a normal user's token</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code>curl -i -X POST &lt;TARGET_URL&gt;/api/admin/users/&lt;YOUR_SECOND_TEST_USER_ID&gt;/promote \
@@ -201,7 +333,7 @@ ffuf -w admin-paths.txt -u &lt;TARGET_URL&gt;/FUZZ -H 'Cookie: &lt;LOW_PRIV_SESS
       </section>
 
       <section class="section">
-        <h2>Burp Suite Walkthrough: A Normal User Calls "Delete User"</h2>
+        <h2 id="burp-suite-walkthrough-a-normal-user-calls-delete-user">Burp Suite Walkthrough: A Normal User Calls "Delete User"</h2>
         <p>The admin panel's delete button sends this request. Here it is replayed with a normal user's token. The target is the tester's own second account.</p>
         <div class="burp-walkthrough">
           <div>
@@ -237,7 +369,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>Different On Different Tech Stacks</h2>
+        <h2 id="different-on-different-tech-stacks">Different On Different Tech Stacks</h2>
         <div class="stack-grid">
           <div class="stack-card">
             <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Node.js / Express</div>
@@ -259,7 +391,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>Detection Tips</h2>
+        <h2 id="detection-tips">Detection Tips</h2>
         <table class="detect-table">
           <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
           <tbody>
@@ -273,18 +405,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2 id="confirm-access-control">How To Confirm It Is Real</h2>
-        <ul>
-          <li><strong>Check the side effect, not the status code.</strong> After a write, use the admin account to confirm the change really happened. For a read, confirm the data is real admin-only data.</li>
-          <li><strong>Watch out for single-page apps.</strong> Many React, Vue and Angular apps return the same <code>200</code> HTML shell for any URL, including <code>/admin</code>. That is not a bug. The bug is when the <em>API calls</em> behind the page return admin data to a normal user.</li>
-          <li><strong>Check it is not public by design.</strong> Some "admin-looking" endpoints are meant for everyone, like a public list of staff names. Compare with your role matrix.</li>
-          <li><strong>Compare with a no-login request.</strong> If it also works with no login at all, report it as missing authentication, which is even worse.</li>
-          <li><strong>Use your own accounts as the target.</strong> Delete, promote or change your own second test account, never a real user.</li>
-        </ul>
-      </section>
-
-      <section class="section">
-        <h2>Defenses That Fail</h2>
+        <h2 id="defenses-that-fail">Defenses That Fail</h2>
         <ul>
           <li><strong>Hiding buttons and menus</strong> &mdash; the request still works when sent directly.</li>
           <li><strong>"Secret" admin URLs</strong> &mdash; they leak through JavaScript, docs, logs and browser history.</li>
@@ -295,7 +416,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>Remediation Guidance</h2>
+        <h2 id="remediation-guidance">Remediation Guidance</h2>
         <ul>
           <li>Deny by default. Every route needs an explicit rule saying which roles may call it.</li>
           <li>Check permissions on the server, in one shared place (middleware, policy layer or decorator), for every function and every HTTP method.</li>
@@ -307,18 +428,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>OWASP Mapping</h2>
-        <table class="detect-table">
-          <thead><tr><th>Bug</th><th>IDs</th></tr></thead>
-          <tbody>
-            <tr><td>Vertical</td><td><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/05-Authorization_Testing/03-Testing_for_Privilege_Escalation" target="_blank" rel="noopener">WSTG-ATHZ-03 Testing for Privilege Escalation</a>, <a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/05-Authorization_Testing/02-Testing_for_Bypassing_Authorization_Schema" target="_blank" rel="noopener">WSTG-ATHZ-02 Bypassing Authorization Schema</a>; <a href="https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/" target="_blank" rel="noopener">A01:2025 Broken Access Control</a>; CWE-269, CWE-862</td></tr>
-            <tr><td>BFLA</td><td><a href="https://owasp.org/API-Security/editions/2023/en/0xa5-broken-function-level-authorization/" target="_blank" rel="noopener">API5:2023 Broken Function Level Authorization</a>; WSTG-APIT-04 (WSTG "latest" draft) and WSTG-ATHZ-02 (v4.2); CWE-285</td></tr>
-          </tbody>
-        </table>
-      </section>
-
-      <section class="section">
-        <h2>Reference Links</h2>
+        <h2 id="reference-links">Reference Links</h2>
         <ul class="ref-list">
           <li><a href="https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html" target="_blank" rel="noopener">OWASP — Authorization Cheat Sheet</a><span class="ref-source">OWASP</span></li>
           <li><a href="https://owasp.org/API-Security/editions/2023/en/0xa5-broken-function-level-authorization/" target="_blank" rel="noopener">OWASP API Security Top 10 — API5:2023 Broken Function Level Authorization</a><span class="ref-source">OWASP</span></li>
@@ -327,7 +437,7 @@ Content-Type: application/json
         </ul>
       </section>
       <section class="related-pages">
-        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <h2 id="related-pages"><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
         <div class="related-grid"><a class="related-card" href="idor.html"><span>Insecure Direct Object Reference (IDOR)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../api/rest-api-flaws.html"><span>REST API Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../api/bopla.html"><span>BOPLA: Mass Assignment &amp; Excessive Data Exposure</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../guide/logic-checklists.html"><span>Checklists: 11 Bugs Scanners Miss</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
       </section>
 

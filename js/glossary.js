@@ -297,6 +297,12 @@
     });
     var anchor = main.querySelector(".simple-box") || main.querySelector(".page-meta");
     if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(nav, anchor.nextSibling);
+    // The chips push content down after the browser has already jumped to
+    // a #hash (for example a deep link to one check, like #jwt-03). Jump again.
+    if (location.hash.length > 1) {
+      var target = document.getElementById(decodeURIComponent(location.hash.slice(1)));
+      if (target) target.scrollIntoView();
+    }
   }
 
   function addReadingTime(main) {
