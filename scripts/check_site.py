@@ -711,10 +711,13 @@ class SiteChecker:
             content, line = info.descriptions[0]
             desc = " ".join(content.split())
             n = len(desc)
-            if not (DESC_MIN <= n <= DESC_MAX):
-                r.error(rel, line, "description",
-                        "meta description is %d characters; keep it %d-%d"
-                        % (n, DESC_MIN, DESC_MAX))
+            if n == 0:
+                r.error(rel, line, "description", "meta description is empty")
+            elif not (DESC_MIN <= n <= DESC_MAX):
+                # Length is advice (search engines cut long snippets), not a broken page.
+                r.warn(rel, line, "description",
+                       "meta description is %d characters; aim for %d-%d"
+                       % (n, DESC_MIN, DESC_MAX))
             if len(info.descriptions) > 1:
                 r.error(rel, info.descriptions[1][1], "description",
                         "more than one meta description")

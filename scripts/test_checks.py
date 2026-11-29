@@ -166,6 +166,12 @@ class CheckSiteTests(SiteFixture):
     def test_description_length(self):
         long_desc = '<meta name="description" content="%s" />' % ("x" * 171)
         self.write("pages/web/beta.html", page("Beta", desc=long_desc))
+        report = self.check()
+        # too long is advice (a warning), not a broken page
+        self.assertEqual(self.codes(report), [])
+        self.assertEqual(self.codes(report, level="warning"), [("pages/web/beta.html", "description")])
+        empty = '<meta name="description" content="  " />'
+        self.write("pages/web/beta.html", page("Beta", desc=empty))
         self.assertEqual(self.codes(self.check()), [("pages/web/beta.html", "description")])
 
     def test_title_h1_lang_and_duplicate_ids(self):
