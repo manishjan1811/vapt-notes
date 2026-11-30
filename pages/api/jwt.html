@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
 <title>JWT Attacks — VAPT_Notes</title>
-<meta name="description" content="How to test JWT login tokens: decode and read the payload, try alg: none and the RS256 to HS256 swap, and check expired tokens and changed signatures." />
+<meta name="description" content="How to test JWT login tokens: 11 checks for invalid signatures, alg none, RS256 to HS256, weak secrets, kid injection and rogue jwk, jku, x5u and x5c keys." />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
 <link rel="stylesheet" href="../../css/style.css" />
 </head>
@@ -19,7 +19,8 @@
       <h1>JWT Attacks <span class="status-badge full">FULL</span></h1>
       <p class="page-meta">
         <span class="category-chip">API Security</span>
-        Last updated: 2026-11-29
+        Last updated: 2026-11-30
+        <span class="page-id">Page ID: <code>jwt</code></span>
         <span class="meta-badges"><span class="badge sev-high"><svg class="icon"><use href="#icon-warning"></use></svg><span class="badge-label">Severity:</span> High</span><span class="badge diff-intermediate"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Intermediate</span></span>
       </p>
       <aside class="simple-box">
@@ -33,7 +34,7 @@
       </aside>
 
       <section class="section">
-        <h2>How the Attack Happens</h2>
+        <h2 id="how-the-attack-happens">How the Attack Happens</h2>
         <ol class="flow">
           <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Logs in and receives a token.</span></li>
           <li class="flow-step who-attacker"><span class="flow-who">2. Attacker</span><span class="flow-what">Edits the token and removes the signature.</span></li>
@@ -49,7 +50,7 @@
 
 
       <section class="section">
-        <h2>Explanation</h2>
+        <h2 id="explanation">Explanation</h2>
         <p>
           JSON Web Tokens, or JWTs, are used to prove who you are after login.
           Most real bugs do not come from the JWT idea itself. They come from
@@ -69,59 +70,190 @@
 
 
       <section class="section">
-        <h2>How It Works</h2>
+        <h2 id="how-it-works">How It Works</h2>
         <ul>
+          <li><strong>Invalid signature accepted</strong> — the server reads the token but never checks the signature at all. Often the code calls a "decode" function where it should call "verify".</li>
           <li><strong>alg:none</strong> — some libraries accept a token with <code>"alg":"none"</code> and no signature. They skip the check completely.</li>
           <li><strong>Algorithm swap (RS256 to HS256)</strong> — the server may check the token using its own public key as a shared secret. An attacker who knows that key can then forge a valid token.</li>
           <li><strong>Weak secret</strong> — a short or guessable HS256 secret can be cracked offline.</li>
-          <li><strong>kid header injection</strong> — the <code>kid</code> (key ID) header sometimes builds a file path or database query. An attacker can abuse this to point the check at their own key.</li>
-          <li><strong>jku/x5u header abuse</strong> — the attacker points the key-fetch address at their own server.</li>
+          <li><strong>kid header injection</strong> — the <code>kid</code> (key ID) header sometimes builds a file path or database query. An attacker can abuse this to point the check at a key they know.</li>
+          <li><strong>Rogue keys in the header (jwk, jku, x5u, x5c)</strong> — these headers tell the server which key to use. <code>jwk</code> embeds a public key, <code>jku</code> points to a URL of keys, <code>x5u</code> points to a URL of a certificate, and <code>x5c</code> embeds a certificate. If the server trusts them without an allowlist, the attacker brings their own key.</li>
         </ul>
       </section>
 
       <section class="section">
-        <h2>Step-by-Step: How To Test For It</h2>
+        <h2 id="checklist-jwt">Step-by-Step: JWT Test Checklist</h2>
+        <p>Eleven checks, cheapest first. Stop as soon as one confirms: a server that never verifies signatures (JWT-02) makes the later checks unnecessary. In Burp, install the <strong>JWT Editor</strong> extension. It adds a "JSON Web Token" tab in Repeater and an "Attack" menu for most checks below.</p>
+        <table class="detect-table">
+          <thead><tr><th>Mapping</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td>Checklist</td><td><code>JWT</code> on page <code>jwt</code>; checks <code>JWT-01</code> to <code>JWT-11</code></td></tr>
+            <tr><td>WSTG</td><td><a href="https://wstg.owasp.org/latest/10-Session_Management/10-JSON_Web_Tokens" target="_blank" rel="noopener">WSTG-SESS-10 JSON Web Tokens</a> (latest draft only, not in v4.2)<br><a href="https://wstg.owasp.org/latest/16-API_Testing/05-Testing_API_Authentication_Mechanisms" target="_blank" rel="noopener">WSTG-APIT-05 Testing API Authentication Mechanisms</a> (latest draft only, not in v4.2)</td></tr>
+            <tr><td>API Top 10</td><td><a href="https://api-security.owasp.org/editions/2023/en/0xa2-broken-authentication/" target="_blank" rel="noopener">API2:2023 Broken Authentication</a></td></tr>
+            <tr><td>Top 10</td><td><a href="https://top10.owasp.org/2025/A07_2025-Authentication_Failures/" target="_blank" rel="noopener">A07:2025 Authentication Failures</a></td></tr>
+            <tr><td>CWE</td><td>CWE-347 Improper Verification of Cryptographic Signature</td></tr>
+            <tr><td>Last reviewed</td><td>2026-11-30</td></tr>
+          </tbody>
+        </table>
+        <h3 id="jwt-before">Before you start</h3>
+        <ul>
+          <li>Written permission for this target, with these tests in scope. JWT-07 sends injection and timing probes, and JWT-09 and JWT-10 make the server fetch URLs.</li>
+          <li>User A and User B: two normal test accounts with the same role. An Admin account too, if the app has one.</li>
+          <li>One test endpoint that clearly needs a login: <code>401</code> with no token and with a random string, <code>200</code> with User A's token. Every check uses it as the control.</li>
+          <li>Burp Suite with JWT Editor, <code>jwt_tool</code>, <code>hashcat</code> with the <code>jwt.secrets.list</code> wordlist, <code>openssl</code>, and a Burp Collaborator URL or a server you control (for JWT-09 and JWT-10).</li>
+        </ul>
+        <h3 id="jwt-checks">Checks, cheapest first</h3>
         <ol class="workflow-steps">
-          <li class="workflow-step">
+          <li class="workflow-step" id="jwt-01">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Grab a valid token and decode it</span>
-              <p>Log in normally. Copy the JWT from the <code>Authorization: Bearer ...</code> header of any logged-in request. Paste it into Burp's Decoder, or jwt.io. It is just three Base64 blobs joined by dots: header, payload, and signature.</p>
+              <span class="step-title"><span class="check-id">JWT-01</span>Decode the token and read it</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Paste User A's token into Burp Decoder or the JWT Editor tab. Note <code>alg</code>, <code>kid</code>, <code>jwk</code>, <code>jku</code>, <code>x5u</code>, <code>x5c</code>, and the claims: <code>sub</code>, roles, <code>exp</code>, <code>iss</code>, <code>aud</code>.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the payload carries secrets or other people's data, such as a password hash, an API key or personal details. A JWT is only encoded, so anyone holding it can read it.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>it carries only IDs, roles and times. This check also tells you which of the checks below apply.</p>
             </div>
           </li>
-          <li class="workflow-step">
+          <li class="workflow-step" id="jwt-02">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Read the payload</span>
-              <p>Note every field: the user ID, the role, and the expiry time (<code>exp</code>). This tells you what an attacker would gain by faking the token.</p>
+              <span class="step-title"><span class="check-id">JWT-02</span>Invalid signature accepted</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Change one claim, for example <code>sub</code> to User B's ID, and send it without re-signing. Then send User A's real token with one character in the <em>middle</em> of the signature changed. Do not use the last character: its low bits can be padding, so changing it may leave the signature bytes the same and give a false positive.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>either token is accepted and the reply follows the edited claim (you see User B's data). The server is not verifying signatures.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>both get <code>401</code>. If your control shows the endpoint accepts <em>any</em> string, it is not checking tokens at all: report that bigger bug instead.</p>
             </div>
           </li>
-          <li class="workflow-step">
+          <li class="workflow-step" id="jwt-03">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Test <code>alg: none</code></span>
-              <p>Edit the header to <code>{"alg":"none"}</code>. Re-encode it. Keep the payload the same. Send the token with an empty signature: just a trailing dot, nothing after it. Some libraries still accept this. They skip the check once they see <code>none</code>.</p>
+              <span class="step-title"><span class="check-id">JWT-03</span><code>alg: none</code></span>
+              <p class="check-line"><span class="check-label is-do">Do</span>JWT Editor: Attack &rarr; "'none' Signing Algorithm", or <code>jwt_tool &lt;JWT&gt; -X a</code>. Try <code>none</code>, <code>None</code>, <code>NONE</code> and <code>nOnE</code>, with nothing after the last dot.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>an unsigned token with an edited claim is accepted.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>every spelling is rejected.</p>
             </div>
           </li>
-          <li class="workflow-step">
+          <li class="workflow-step" id="jwt-04">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Test algorithm swap (RS256 &rarr; HS256)</span>
-              <p>If the server signs with RS256, a public and private key pair, try signing the token as HS256 instead. Use the server's own public key as the secret. Some weak servers trust whatever algorithm the token claims, not the one they actually set up.</p>
+              <span class="step-title"><span class="check-id">JWT-04</span>Expiry, logout and password change</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Replay User A's token well after its <code>exp</code> time, at least 5 minutes past it: libraries allow some clock skew (60 seconds by default in Spring Security, 5 minutes in .NET). Replay a token copied before logout, and one copied before a password change.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a token more than 5 minutes past <code>exp</code> still works, or old tokens keep working long after logout or a password change.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>a short-lived access token (minutes) works until its <code>exp</code> after logout, the refresh token is revoked, and the design is documented. Mention it as a note.</p>
             </div>
           </li>
-          <li class="workflow-step">
+          <li class="workflow-step" id="jwt-05">
             <span class="step-num"></span>
             <div class="step-body">
-              <span class="step-title">Check the basics</span>
-              <p>If neither trick works, go back to basics. Does an expired token still get accepted? Does changing one character of the signature still pass? Both checks are quick. Testers often skip them while chasing fancier attacks.</p>
+              <span class="step-title"><span class="check-id">JWT-05</span>Weak HMAC secret (offline)</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Only for <code>HS256</code>/<code>HS384</code>/<code>HS512</code>. Run <code>hashcat -m 16500 &lt;JWT&gt; jwt.secrets.list</code> or <code>jwt_tool &lt;JWT&gt; -C -d jwt.secrets.list</code>. Nothing is sent to the target.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the secret cracks, and a token you sign with it for User B is accepted.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the wordlist finishes with no match. That shows the secret is not a common one, not that it is strong.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="jwt-06">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">JWT-06</span>RSA to HMAC (algorithm confusion)</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Only for <code>RS256</code>/<code>PS256</code>/<code>ES256</code> tokens. Get the public key from <code>/jwks.json</code>, <code>/.well-known/jwks.json</code> or the login provider's metadata. If none is published, PortSwigger's <code>sig2n</code> tool can work out candidates from two tokens. Then JWT Editor: Attack &rarr; "HMAC Key Confusion", or <code>jwt_tool &lt;JWT&gt; -X k -pk public.pem</code>. Try the PEM with and without its final newline.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a token with <code>alg</code> set to <code>HS256</code>, signed with the public key as the secret, is accepted.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>it is rejected for every key format you tried. Without the real public key this check cannot run: record it as "not tested".</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="jwt-07">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">JWT-07</span><code>kid</code> injection</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>If the header has a <code>kid</code>, set it to <code>../../../../../../dev/null</code> and sign with an empty HMAC key (JWT Editor's Attack menu has this option). If <code>kid</code> looks like a database key, try a harmless UNION that returns a string you choose, then sign with that string (see the <a href="../web/sqli.html">SQL injection page</a>). If it might reach a shell, check whether a harmless delay changes the response time.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a token signed with the empty or chosen key is accepted, or the delay appears every time.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>unknown <code>kid</code> values just get <code>401</code>, with no error detail and no timing change.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="jwt-08">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">JWT-08</span>Embedded <code>jwk</code> (rogue key)</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Make a new RSA key in JWT Editor's Keys tab. In Repeater: Attack &rarr; "Embedded JWK". Or <code>jwt_tool &lt;JWT&gt; -X i</code>.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a token carrying your public key in its header, signed with your private key, is accepted. Cisco's node-jose library had this bug (CVE-2018-0114).</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>it is rejected. The server ignores keys that arrive inside the token.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="jwt-09">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">JWT-09</span><code>jku</code> (rogue key URL)</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Set <code>jku</code> to a Collaborator URL and watch for a hit. Then host a JWK Set with your public key on a server you control, point <code>jku</code> at it, and sign with your private key (<code>jwt_tool &lt;JWT&gt; -X s -ju &lt;YOUR_JWKS_URL&gt;</code>). If there is an allowlist, test it like an <a href="../web/ssrf.html">SSRF</a> filter.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the token signed with your key is accepted.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>your URL is never fetched, or it is fetched but the token is still rejected. A fetch on its own is an SSRF lead, not a JWT bypass.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="jwt-10">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">JWT-10</span><code>x5u</code> (rogue certificate URL)</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Make a self-signed certificate with the <code>openssl</code> commands below, host the PEM file, set <code>x5u</code> to its URL, and sign with the matching private key.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the token is accepted.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>it is rejected, or the URL is never fetched.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="jwt-11">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">JWT-11</span><code>x5c</code> (rogue certificate in the header)</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Put your self-signed certificate in the header as <code>"x5c":["&lt;BASE64_DER_CERT&gt;"]</code> and sign with its private key.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the token is accepted. The server trusts whatever certificate the token brings.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>it is rejected because the certificate does not chain to a CA the server trusts.</p>
             </div>
           </li>
         </ol>
+        <div class="code-block">
+          <div class="code-block-header"><span>Rogue certificate for JWT-10 and JWT-11 (openssl)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code># 1. Self-signed test certificate and key, valid 7 days
+openssl req -x509 -newkey rsa:2048 -nodes -days 7 -subj "/CN=jwt-test" \
+  -keyout rogue.key -out rogue.crt
+
+# 2. For x5u: host rogue.crt (PEM) on a server you control and put its URL in "x5u".
+# 3. For x5c: the header wants standard Base64 of the DER bytes, in an array.
+openssl x509 -in rogue.crt -outform DER | base64 | tr -d '\n'
+
+# 4. Sign the edited token with rogue.key (RS256):
+python3 jwt_tool.py &lt;EDITED_JWT&gt; -S rs256 -pr rogue.key</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>jwt_tool — run its built-in checks against your test endpoint</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code># -M at = all tests; -t = target URL; -rh = request header that carries the token
+python3 jwt_tool.py -t &lt;TARGET_URL&gt;/api/me -rh "Authorization: Bearer &lt;JWT_TOKEN&gt;" -M at</code></pre>
+        </div>
+        <h3 id="jwt-evidence">Evidence to capture</h3>
+        <ul>
+          <li>The control: the same endpoint with no token and with a random string, both <code>401</code>.</li>
+          <li>User A's real token and the forged token, both decoded, with the changed parts marked.</li>
+          <li>The request and response for the forged token, showing something User A's real token cannot reach: User B's data, or an admin endpoint that gave <code>403</code>.</li>
+          <li>For JWT-09 and JWT-10: the Collaborator interaction and the accepted request. For JWT-05: only the first and last two characters of the cracked secret, and a request to rotate it.</li>
+          <li>The JWT library and version if visible (error messages, headers), so developers can check advisories.</li>
+        </ul>
+        <h3 id="jwt-fix">For developers</h3>
+        <p><strong>Principle:</strong> Verify every token with a key and an algorithm the server chose in advance. Never let the token pick its own algorithm or key.</p>
+        <div class="code-block">
+          <div class="code-block-header"><span>Node.js (jsonwebtoken) — verify with fixed settings</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>// Keys come from your own config. kid is only a name to look up.
+const KEYS = new Map([["2026-11", fs.readFileSync("keys/2026-11.pub.pem")]]);
+
+function verifyToken(token) {
+  const decoded = jwt.decode(token, { complete: true });
+  const key = decoded &amp;&amp; KEYS.get(decoded.header.kid);
+  if (!key) throw new Error("unknown key");
+  return jwt.verify(token, key, {
+    algorithms: ["RS256"],                // never taken from the token
+    issuer: "https://auth.example.com",
+    audience: "example-api",
+  });                                     // also rejects expired tokens
+}</code></pre>
+        </div>
+        <p>OWASP guidance: <a href="https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_Cheat_Sheet.html" target="_blank" rel="noopener">JSON Web Token Cheat Sheet</a>. More fixes are listed under Remediation Guidance below.</p>
+        <p class="related-checklists"><strong>Related checklists:</strong> <a href="../web/access-control.html#checklist-vertical">Vertical access control (a forged role is one way up)</a> &middot; <a href="../web/brute-force-login.html#checklist-brute-force">Brute-force login</a> &middot; <a href="../web/session-flaws.html">Session management flaws</a></p>
       </section>
 
       <section class="section">
-        <h2>Example Payloads</h2>
+        <h2 id="example-payloads">Example Payloads</h2>
         <div class="code-block">
           <div class="code-block-header"><span>alg:none header (base64url, unsigned)</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code>{"typ":"JWT","alg":"none"}</code></pre>
@@ -145,7 +277,7 @@
       </section>
 
       <section class="section">
-        <h2>Burp Suite Walkthrough: Escalating Privilege With <code>alg:none</code></h2>
+        <h2 id="burp-suite-walkthrough-escalating-privilege-with-alg-none">Burp Suite Walkthrough: Escalating Privilege With <code>alg:none</code></h2>
         <p>This endpoint should only show billing data to admins. First, a normal signed user token gets correctly denied.</p>
         <div class="burp-walkthrough">
           <div>
@@ -186,7 +318,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>Different On Different Tech Stacks</h2>
+        <h2 id="different-on-different-tech-stacks">Different On Different Tech Stacks</h2>
         <div class="stack-grid">
           <div class="stack-card">
             <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Node.js</div>
@@ -194,7 +326,7 @@ Content-Type: application/json
           </div>
           <div class="stack-card">
             <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Java</div>
-            <p><code>jjwt</code> and Spring Security OAuth have also had algorithm-swap bugs in the same family. The mistake is always the same: trusting the <code>alg</code> the token claims, instead of what the server actually set up for that key.</p>
+            <p>Java 15 to 18 had CVE-2022-21449 ("psychic signatures"): the runtime's own ECDSA check accepted an all-zero signature, so ES256 tokens could be forged on unpatched runtimes. It was fixed in the April 2022 Java updates, and JWT Editor's Attack menu can test for it. With libraries such as <code>jjwt</code> or Nimbus JOSE+JWT, make sure the code fixes the expected algorithm for each key.</p>
           </div>
           <div class="stack-card">
             <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Python</div>
@@ -202,26 +334,27 @@ Content-Type: application/json
           </div>
           <div class="stack-card">
             <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Any stack — weak HMAC secret</div>
-            <p>If the server signs with HS256 and the secret is short or guessable, it can be cracked offline. You just need one valid token to test against. Try it with Burp Intruder and a wordlist, once you can tell a valid signature from a bad one.</p>
+            <p>If the server signs with HS256 and the secret is short or guessable, it can be cracked offline. You need just one valid token: run <code>hashcat -m 16500</code> against it (see JWT-05). Nothing is sent to the target.</p>
           </div>
         </div>
       </section>
 
       <section class="section">
-        <h2>Detection Tips</h2>
+        <h2 id="detection-tips">Detection Tips</h2>
         <table class="detect-table">
           <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
           <tbody>
-            <tr><td>Header inspection</td><td>Decode the JWT header. Check the <code>alg</code>, <code>kid</code>, and <code>jku</code>/<code>x5u</code> fields. Each is a weak spot.</td></tr>
-            <tr><td>Verification check</td><td>Does the app still accept the token if you remove the signature or set <code>alg:none</code>?</td></tr>
+            <tr><td>Header inspection</td><td>Decode the JWT header. Check the <code>alg</code>, <code>kid</code>, <code>jwk</code>, <code>jku</code>, <code>x5u</code> and <code>x5c</code> fields. Each is a weak spot.</td></tr>
+            <tr><td>Verification check</td><td>Does the app still accept the token if you edit the payload without re-signing, remove the signature, or set <code>alg:none</code>?</td></tr>
             <tr><td>Key confusion</td><td>If the app uses RS256 and shows a public key, like at <code>/jwks.json</code>, try forging an HS256 token with that key.</td></tr>
+            <tr><td>Out-of-band fetch</td><td>A Burp Collaborator URL in <code>jku</code> or <code>x5u</code> shows whether the server fetches keys from wherever the token says.</td></tr>
             <tr><td>Automated</td><td>Use <code>jwt_tool</code>'s full scan mode, or Burp's JWT Editor extension.</td></tr>
           </tbody>
         </table>
       </section>
 
       <section class="section">
-        <h2>Common WAF/Filter Bypasses</h2>
+        <h2 id="common-waf-filter-bypasses">Common WAF/Filter Bypasses</h2>
         <ul>
           <li>Changing the case of the algorithm name: <code>"alg":"NONE"</code>, or adding trailing spaces like <code>"none "</code></li>
           <li>Mixed-case or duplicate headers, to confuse the checking code</li>
@@ -235,26 +368,35 @@ Content-Type: application/json
 
 
       <section class="section">
-        <h2>Remediation Guidance</h2>
+        <h2 id="remediation-guidance">Remediation Guidance</h2>
         <ul>
-          <li>Set an allowed algorithm on the server side. Never trust the token's own <code>alg</code> header.</li>
+          <li>Always <em>verify</em>, never just decode. In Node's <code>jsonwebtoken</code>, <code>jwt.decode()</code> does not check the signature; <code>jwt.verify()</code> does.</li>
+          <li>Set the allowed algorithm on the server side, for each key. Never trust the token's own <code>alg</code> header. For example: <code>jwt.verify(token, publicKey, { algorithms: ['RS256'] })</code> in Node, or <code>jwt.decode(token, key, algorithms=["RS256"], audience="&lt;YOUR_API&gt;")</code> in PyJWT.</li>
           <li>Use strong, random secrets (256-bit or more) for HMAC, or proper key pairs like RS256 or ES256.</li>
-          <li>Check <code>kid</code>, <code>jku</code>, and <code>x5u</code> against a strict allowed list. Do not use them to fetch keys freely.</li>
-          <li>Keep tokens short-lived. Support revoking them, with a denylist or short expiry plus refresh tokens.</li>
+          <li>Pick keys from a fixed key list on the server. Treat <code>kid</code> only as a lookup name in that list, never as a file path or a database query.</li>
+          <li>Ignore <code>jwk</code>, <code>jku</code>, <code>x5u</code> and <code>x5c</code> unless you really need them. If you do, allow only exact, known URLs and keys, and check certificate chains against a trusted CA.</li>
+          <li>Check <code>exp</code>, <code>nbf</code>, <code>iss</code> and <code>aud</code> on every request. Keep tokens short-lived. Support revoking them, with a denylist or short expiry plus refresh tokens.</li>
+          <li>Keep JWT libraries patched: past algorithm-confusion and embedded-key bugs were fixed in the library, not the app. Keep the runtime patched too: CVE-2022-21449 ("psychic signatures") was in the JDK's own ECDSA code in Java 15 to 18, fixed in the April 2022 Java updates.</li>
         </ul>
       </section>
 
       <section class="section">
-        <h2>Reference Links</h2>
+        <h2 id="reference-links">Reference Links</h2>
         <ul class="ref-list">
           <li><a href="https://cheatsheetseries.owasp.org/cheatsheets/JSON_Web_Token_Cheat_Sheet.html" target="_blank" rel="noopener">OWASP — JSON Web Token Cheat Sheet</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://wstg.owasp.org/latest/10-Session_Management/10-JSON_Web_Tokens" target="_blank" rel="noopener">OWASP WSTG — WSTG-SESS-10 Testing JSON Web Tokens</a><span class="ref-source">OWASP</span></li>
           <li><a href="https://portswigger.net/web-security/jwt" target="_blank" rel="noopener">PortSwigger — JWT Attacks Academy</a><span class="ref-source">PortSwigger</span></li>
+          <li><a href="https://portswigger.net/web-security/jwt/algorithm-confusion" target="_blank" rel="noopener">PortSwigger — Algorithm confusion attacks (incl. deriving keys from two tokens)</a><span class="ref-source">PortSwigger</span></li>
+          <li><a href="https://github.com/ticarpi/jwt_tool" target="_blank" rel="noopener">jwt_tool — The JSON Web Token Toolkit</a><span class="ref-source">GitHub</span></li>
+          <li><a href="https://github.com/wallarm/jwt-secrets" target="_blank" rel="noopener">wallarm/jwt-secrets — jwt.secrets.list wordlist</a><span class="ref-source">GitHub</span></li>
+          <li><a href="https://www.rfc-editor.org/rfc/rfc8725.html" target="_blank" rel="noopener">RFC 8725 — JSON Web Token Best Current Practices</a><span class="ref-source">IETF</span></li>
           <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2015-9235" target="_blank" rel="noopener">CVE-2015-9235 — jsonwebtoken (before 4.2.2) RS256-to-HS256 algorithm-confusion bypass</a><span class="ref-source">NVD</span></li>
+          <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2018-0114" target="_blank" rel="noopener">CVE-2018-0114 — node-jose trusts a key embedded in the token (jwk)</a><span class="ref-source">NVD</span></li>
         </ul>
       </section>
       <section class="related-pages">
-        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
-        <div class="related-grid"><a class="related-card" href="../web/auth-bypass.html"><span>Authentication Bypass</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../web/session-flaws.html"><span>Session Management Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="rest-api-flaws.html"><span>REST API Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+        <h2 id="related-pages"><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="../web/auth-bypass.html"><span>Authentication Bypass</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../web/session-flaws.html"><span>Session Management Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="rest-api-flaws.html"><span>REST API Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../guide/logic-checklists.html"><span>Checklists: 11 Bugs Scanners Miss</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
       </section>
 
       <div class="mark-understood" data-page-id="jwt">

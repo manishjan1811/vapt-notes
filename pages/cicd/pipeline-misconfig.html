@@ -20,6 +20,7 @@
       <p class="page-meta">
         <span class="category-chip">CI/CD &amp; Secrets Security</span>
         Last updated: 2026-11-29
+        <span class="page-id">Page ID: <code>pipeline-misconfig</code></span>
         <span class="meta-badges"><span class="badge sev-high"><svg class="icon"><use href="#icon-warning"></use></svg><span class="badge-label">Severity:</span> High</span><span class="badge diff-intermediate"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Intermediate</span></span>
       </p>
       <aside class="simple-box">
@@ -33,7 +34,7 @@
       </aside>
 
       <section class="section">
-        <h2>How the Attack Happens</h2>
+        <h2 id="how-the-attack-happens">How the Attack Happens</h2>
         <ol class="flow">
           <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Sends a pull request to a public project.</span></li>
           <li class="flow-step who-app"><span class="flow-who">2. Pipeline</span><span class="flow-what">Runs it automatically with real secrets available.</span></li>
@@ -49,7 +50,7 @@
 
 
       <section class="section">
-        <h2>Explanation</h2>
+        <h2 id="explanation">Explanation</h2>
         <p>
           A CI/CD pipeline runs with a lot of trust. It can hold deploy keys, cloud access,
           and signing keys. It also often runs code submitted by outsiders, through pull requests.
@@ -70,7 +71,7 @@
 
 
       <section class="section">
-        <h2>How It Works</h2>
+        <h2 id="how-it-works">How It Works</h2>
         <ul>
           <li><strong><code>pull_request_target</code> injection</strong> — unlike the normal <code>pull_request</code> trigger, this one runs with the base repo's own secrets and a write-access token. If the workflow then checks out and runs the PR's own code, the stranger's code gets full access to your secrets.</li>
           <li><strong>Overly broad token permissions</strong> — a workflow with no <code>permissions:</code> block gets the repo's default token scope for the whole job. On older repos and orgs, or where an admin changed it, that default is read/write. (Repos created since February 2023 default to read-only.) Combined with any way to inject code, a write token hands an attacker far more access than that job actually needs.</li>
@@ -81,7 +82,7 @@
       </section>
 
       <section class="section">
-        <h2>Step-by-Step: How To Test For Pipeline Misconfigurations</h2>
+        <h2 id="step-by-step-how-to-test-for-pipeline-misconfigurations">Step-by-Step: How To Test For Pipeline Misconfigurations</h2>
         <ol class="workflow-steps">
           <li class="workflow-step">
             <span class="step-num"></span>
@@ -122,7 +123,7 @@
       </section>
 
       <section class="section">
-        <h2>Example Payloads / Scenarios</h2>
+        <h2 id="example-payloads-scenarios">Example Payloads / Scenarios</h2>
         <p>These are text examples to show the attack shape. Do not run them against a workflow you don't have permission to test.</p>
 
         <div class="code-block">
@@ -222,7 +223,7 @@ jobs:
       </section>
 
       <section class="section">
-        <h2>Walkthrough: pull_request_target Exposing Deploy Secrets</h2>
+        <h2 id="walkthrough-pull-request-target-exposing-deploy-secrets">Walkthrough: pull_request_target Exposing Deploy Secrets</h2>
         <p>This bug has two halves, shown below. First, a trigger that grants access to secrets. Then, a step that hands those secrets to code the trigger just let in.</p>
         <div class="burp-walkthrough">
           <div>
@@ -261,7 +262,7 @@ jobs:
       </section>
 
       <section class="section">
-        <h2>Different Across CI/CD Platforms</h2>
+        <h2 id="different-across-ci-cd-platforms">Different Across CI/CD Platforms</h2>
         <p>Every platform shares the same pattern: outside input reaches a trusted spot. Only the exact mechanism changes.</p>
         <div class="stack-grid">
           <div class="stack-card">
@@ -280,7 +281,7 @@ jobs:
       </section>
 
       <section class="section">
-        <h2>Detection Tips</h2>
+        <h2 id="detection-tips">Detection Tips</h2>
         <table class="detect-table">
           <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
           <tbody>
@@ -294,7 +295,7 @@ jobs:
       </section>
 
       <section class="section">
-        <h2>Common WAF/Filter Bypasses</h2>
+        <h2 id="common-waf-filter-bypasses">Common WAF/Filter Bypasses</h2>
         <ul>
           <li><strong>Indirect code execution via build scripts</strong> — even a workflow that only runs <code>npm install</code> on PR code still runs attacker code. A <code>package.json</code> file can run its own script automatically during install.</li>
           <li><strong>Label/approval gating bypass</strong> — some projects require a maintainer to approve before <code>pull_request_target</code> runs. If the check only looks at the label, a late force-push can sneak in different code after approval.</li>
@@ -309,7 +310,7 @@ jobs:
 
 
       <section class="section">
-        <h2>Remediation Guidance</h2>
+        <h2 id="remediation-guidance">Remediation Guidance</h2>
         <ul>
           <li>Use <code>pull_request</code> instead of <code>pull_request_target</code> for any workflow that builds the PR's own code. For PRs from forks, <code>pull_request</code> gets a read-only token and no secrets. (PRs from branches in the same repo still get secrets.)</li>
           <li>If you must use <code>pull_request_target</code>, never check out or run the PR's own code in that same job. Never pass secrets to any step that does.</li>
@@ -321,15 +322,15 @@ jobs:
       </section>
 
       <section class="section">
-        <h2>Reference Links</h2>
+        <h2 id="reference-links">Reference Links</h2>
         <ul class="ref-list">
           <li><a href="https://securitylab.github.com/resources/github-actions-preventing-pwn-requests/" target="_blank" rel="noopener">GitHub Security Lab — Preventing pwn requests</a><span class="ref-source">GitHub</span></li>
-          <li><a href="https://docs.github.com/en/actions/security-guides/security-hardening-for-github-actions" target="_blank" rel="noopener">GitHub Docs — Security hardening for GitHub Actions</a><span class="ref-source">GitHub</span></li>
+          <li><a href="https://docs.github.com/en/actions/reference/security/secure-use" target="_blank" rel="noopener">GitHub Docs — Secure use reference (security hardening for GitHub Actions)</a><span class="ref-source">GitHub</span></li>
           <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2025-30066" target="_blank" rel="noopener">CVE-2025-30066 — tj-actions/changed-files: tags repointed to a malicious commit, leaking CI secrets into logs</a><span class="ref-source">NVD</span></li>
         </ul>
       </section>
       <section class="related-pages">
-        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <h2 id="related-pages"><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
         <div class="related-grid"><a class="related-card" href="exposed-secrets.html"><span>Exposed Secrets & Credential Leakage</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../cloud/docker.html"><span>Docker Misconfigurations</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../cloud/kubernetes.html"><span>Kubernetes Misconfigurations</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
       </section>
 

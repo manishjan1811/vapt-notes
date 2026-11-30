@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
 <title>Spotting the Tech Stack — VAPT_Notes</title>
-<meta name="description" content="How to recognize WordPress, Drupal, PHP, Node.js, Java, Python and .NET sites from the outside — headers, cookies, paths, and error pages — and why it changes how you test every vulnerability class." />
+<meta name="description" content="How to spot WordPress, Drupal, PHP, Node.js, Java, Python and .NET sites from headers, cookies, paths and error pages, and why it changes how you test." />
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
 <link rel="stylesheet" href="../../css/style.css" />
 </head>
@@ -20,6 +20,7 @@
       <p class="page-meta">
         <span class="category-chip">Learning Path</span>
         Last updated: 2026-11-29
+        <span class="page-id">Page ID: <code>tech-stack-fingerprinting</code></span>
         <span class="meta-badges"><span class="badge diff-beginner"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Beginner</span></span>
       </p>
       <aside class="simple-box">
@@ -42,7 +43,7 @@
       </div>
 
       <section class="section">
-        <h2>Why This Matters</h2>
+        <h2 id="why-this-matters">Why This Matters</h2>
         <p>
           "Test for SQL injection" means something different on every stack. SQL injection is a trick
           that makes a database run commands you typed. A PHP app with MySQL breaks on a single
@@ -56,7 +57,7 @@
       </section>
 
       <section class="section">
-        <h2>How To Fingerprint, In Order</h2>
+        <h2 id="how-to-fingerprint-in-order">How To Fingerprint, In Order</h2>
         <ol class="workflow-steps">
           <li class="workflow-step">
             <span class="step-num"></span>
@@ -113,7 +114,7 @@
       </section>
 
       <section class="section">
-        <h2>Stack-by-Stack Notes</h2>
+        <h2 id="stack-by-stack-notes">Stack-by-Stack Notes</h2>
         <div class="stack-grid">
           <div class="stack-card">
             <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> WordPress</div>
@@ -154,7 +155,7 @@
       </section>
 
       <section class="section">
-        <h2>A Fingerprinting Example In Burp</h2>
+        <h2 id="a-fingerprinting-example-in-burp">A Fingerprinting Example In Burp</h2>
         <div class="burp-walkthrough">
           <div>
             <div class="burp-panel-header is-response"><svg class="icon"><use href="#icon-response"></use></svg> Response headers that just fingerprinted the whole stack</div>
@@ -176,14 +177,14 @@ Set-Cookie: wordpress_logged_in_8f3a2b=admin%7C...; path=/; HttpOnly</code></pre
       </section>
 
       <section class="section">
-        <h2>Reference Links</h2>
+        <h2 id="reference-links">Reference Links</h2>
         <ul class="ref-list">
           <li><a href="https://www.wpscan.com/" target="_blank" rel="noopener">WPScan — WordPress vulnerability database</a><span class="ref-source">WPScan</span></li>
           <li><a href="https://www.wappalyzer.com/" target="_blank" rel="noopener">Wappalyzer — technology fingerprinting browser extension</a><span class="ref-source">Wappalyzer</span></li>
         </ul>
       </section>
       <section class="related-pages">
-        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <h2 id="related-pages"><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
         <div class="related-grid">
           <a class="related-card" href="methodology.html"><span>Where Do I Even Start?</span><svg class="icon"><use href="#icon-link"></use></svg></a>
           <a class="related-card" href="../files/file-upload.html"><span>Insecure File Upload</span><svg class="icon"><use href="#icon-link"></use></svg></a>

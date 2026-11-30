@@ -20,6 +20,7 @@
       <p class="page-meta">
         <span class="category-chip">Mobile</span>
         Last updated: 2026-11-29
+        <span class="page-id">Page ID: <code>insecure-storage</code></span>
         <span class="meta-badges"><span class="badge sev-medium"><svg class="icon"><use href="#icon-warning"></use></svg><span class="badge-label">Severity:</span> Medium</span><span class="badge diff-beginner"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Beginner</span></span>
       </p>
       <aside class="simple-box">
@@ -33,7 +34,7 @@
       </aside>
 
       <section class="section">
-        <h2>How the Attack Happens</h2>
+        <h2 id="how-the-attack-happens">How the Attack Happens</h2>
         <ol class="flow">
           <li class="flow-step who-app"><span class="flow-who">1. App</span><span class="flow-what">Saves a secret as plain text on the phone.</span></li>
           <li class="flow-step who-attacker"><span class="flow-who">2. Attacker</span><span class="flow-what">Gets the phone's files (lost phone, backup or malware).</span></li>
@@ -49,7 +50,7 @@
 
 
       <section class="section">
-        <h2>Explanation</h2>
+        <h2 id="explanation">Explanation</h2>
         <p>
           Insecure data storage means sensitive data is left readable on the phone. This can be
           plain-text passwords, tokens or personal data. It can sit in a database, a settings file,
@@ -64,7 +65,7 @@
 
 
       <section class="section">
-        <h2>How It Works</h2>
+        <h2 id="how-it-works">How It Works</h2>
         <p>
           Android apps often leak data through plain <code>SharedPreferences</code> (a settings file),
           files anyone can read in external storage, debug <code>Log.d</code> lines left in the
@@ -75,7 +76,7 @@
       </section>
 
       <section class="section">
-        <h2>Step-by-Step: How To Test For Insecure Local Storage</h2>
+        <h2 id="step-by-step-how-to-test-for-insecure-local-storage">Step-by-Step: How To Test For Insecure Local Storage</h2>
         <ol class="workflow-steps">
           <li class="workflow-step">
             <span class="step-num"></span>
@@ -116,7 +117,7 @@
       </section>
 
       <section class="section">
-        <h2>Example Payloads</h2>
+        <h2 id="example-payloads">Example Payloads</h2>
         <div class="code-block">
           <div class="code-block-header"><span>Pull app's shared prefs (Android, rooted device/emulator)</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code># Emulator: restart adb as root first
@@ -150,7 +151,7 @@ grep -rEi "(api[_-]?key|secret|password|token)" decompiled/</code></pre>
       </section>
 
       <section class="section">
-        <h2>Burp Suite Walkthrough: Catching What Gets Stored After Login</h2>
+        <h2 id="burp-suite-walkthrough-catching-what-gets-stored-after-login">Burp Suite Walkthrough: Catching What Gets Stored After Login</h2>
         <p>A phone app's own traffic can be routed through Burp just like a website's. Use the same proxy and CA-cert setup from the Burp Suite guide. Just point it at the phone or emulator instead of a desktop browser. Here is a login call caught in Burp, and what it leads to on the phone afterward.</p>
         <div class="burp-walkthrough">
           <div>
@@ -187,7 +188,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>Different On Different Platforms</h2>
+        <h2 id="different-on-different-platforms">Different On Different Platforms</h2>
         <div class="stack-grid">
           <div class="stack-card">
             <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Android</div>
@@ -205,7 +206,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>Detection Tips</h2>
+        <h2 id="detection-tips">Detection Tips</h2>
         <table class="detect-table">
           <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
           <tbody>
@@ -218,7 +219,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>Common WAF/Filter Bypasses</h2>
+        <h2 id="common-waf-filter-bypasses">Common WAF/Filter Bypasses</h2>
         <ul>
           <li>A normal WAF does not apply here. This is a local, on-device issue. The closest thing to a "bypass" is beating basic root-detection so you can reach the raw files. For example, Frida scripts can skip root or jailbreak checks.</li>
           <li>Getting past certificate pinning to see traffic that reveals how and where data gets stored afterward.</li>
@@ -231,7 +232,7 @@ Content-Type: application/json
 
 
       <section class="section">
-        <h2>Remediation Guidance</h2>
+        <h2 id="remediation-guidance">Remediation Guidance</h2>
         <ul>
           <li>Use the phone's built-in encrypted storage for anything sensitive. On Android, encrypt values with a key held in the Android Keystore. Avoid Jetpack's <code>EncryptedSharedPreferences</code> in new code, since it is now deprecated. On iOS, that is Keychain with the right access class.</li>
           <li>Never log sensitive data in the finished app. Strip debug logging before release.</li>
@@ -241,15 +242,15 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>Reference Links</h2>
+        <h2 id="reference-links">Reference Links</h2>
         <ul class="ref-list">
-          <li><a href="https://owasp.org/www-project-mobile-top-10/" target="_blank" rel="noopener">OWASP Mobile Top 10</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://owasp.org/projects/mobile-top-10" target="_blank" rel="noopener">OWASP Mobile Top 10</a><span class="ref-source">OWASP</span></li>
           <li><a href="https://mas.owasp.org/MASTG/" target="_blank" rel="noopener">OWASP Mobile Application Security Testing Guide (MASTG)</a><span class="ref-source">OWASP</span></li>
           <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2021-25337" target="_blank" rel="noopener">CVE-2021-25337 — Samsung app insecure storage/permission example</a><span class="ref-source">NVD</span></li>
         </ul>
       </section>
       <section class="related-pages">
-        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <h2 id="related-pages"><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
         <div class="related-grid"><a class="related-card" href="improper-platform-usage.html"><span>Improper Platform Usage (Mobile)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../web/session-flaws.html"><span>Session Management Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../api/jwt.html"><span>JWT Attacks</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
       </section>
 

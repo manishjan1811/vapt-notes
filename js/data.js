@@ -44,6 +44,17 @@ const PAGES = [
     difficulty: "Beginner"
   },
   {
+    id: "logic-checklists",
+    title: "Checklists: 11 Bugs Scanners Miss",
+    category: "Learning Path",
+    tags: ["#learning-path", "#checklist", "#business-logic", "#access-control", "#auth", "#2026"],
+    path: "pages/guide/logic-checklists.html",
+    lastUpdated: "2026-11-30",
+    status: "full",
+    severity: "",
+    difficulty: "Intermediate"
+  },
+  {
     id: "resources",
     title: "Where To Learn More (Platforms, Creators, Tools)",
     category: "Learning Path",
@@ -95,7 +106,7 @@ const PAGES = [
     category: "Web App Vulns",
     tags: ["#ssrf", "#owasp-top-10", "#2026", "#cloud"],
     path: "pages/web/ssrf.html",
-    lastUpdated: "2026-11-29",
+    lastUpdated: "2026-11-30",
     status: "full",
     severity: "Critical",
     difficulty: "Advanced"
@@ -106,18 +117,40 @@ const PAGES = [
     category: "Web App Vulns",
     tags: ["#csrf", "#owasp-top-10", "#2026", "#session"],
     path: "pages/web/csrf.html",
-    lastUpdated: "2026-11-29",
+    lastUpdated: "2026-11-30",
     status: "full",
     severity: "Medium",
     difficulty: "Beginner"
   },
   {
+    id: "cors",
+    title: "CORS Misconfiguration",
+    category: "Web App Vulns",
+    tags: ["#cors", "#misconfig", "#api", "#headers", "#2026"],
+    path: "pages/web/cors.html",
+    lastUpdated: "2026-11-30",
+    status: "full",
+    severity: "High",
+    difficulty: "Intermediate"
+  },
+  {
     id: "idor",
     title: "Insecure Direct Object Reference (IDOR)",
     category: "Web App Vulns",
-    tags: ["#idor", "#bola", "#access-control", "#owasp-top-10", "#2026"],
+    tags: ["#idor", "#bola", "#access-control", "#enumeration", "#owasp-top-10", "#2026"],
     path: "pages/web/idor.html",
-    lastUpdated: "2026-11-29",
+    lastUpdated: "2026-11-30",
+    status: "full",
+    severity: "High",
+    difficulty: "Beginner"
+  },
+  {
+    id: "access-control",
+    title: "Vertical Access Control & Function-Level Authorization (BFLA)",
+    category: "Web App Vulns",
+    tags: ["#access-control", "#bfla", "#privilege-escalation", "#owasp-api-top-10", "#2026"],
+    path: "pages/web/access-control.html",
+    lastUpdated: "2026-11-30",
     status: "full",
     severity: "High",
     difficulty: "Beginner"
@@ -128,10 +161,21 @@ const PAGES = [
     category: "Web App Vulns",
     tags: ["#auth", "#auth-bypass", "#owasp-top-10", "#2026"],
     path: "pages/web/auth-bypass.html",
-    lastUpdated: "2026-11-29",
+    lastUpdated: "2026-11-30",
     status: "full",
     severity: "Critical",
     difficulty: "Intermediate"
+  },
+  {
+    id: "brute-force-login",
+    title: "Brute-Force Login & Weak Lockout",
+    category: "Web App Vulns",
+    tags: ["#auth", "#brute-force", "#rate-limiting", "#enumeration", "#2026"],
+    path: "pages/web/brute-force-login.html",
+    lastUpdated: "2026-11-30",
+    status: "full",
+    severity: "High",
+    difficulty: "Beginner"
   },
   {
     id: "session-flaws",
@@ -142,6 +186,39 @@ const PAGES = [
     lastUpdated: "2026-11-29",
     status: "full",
     severity: "High",
+    difficulty: "Beginner"
+  },
+  {
+    id: "security-headers",
+    title: "Security Headers & Clickjacking",
+    category: "Web App Vulns",
+    tags: ["#headers", "#clickjacking", "#csp", "#hsts", "#misconfig", "#2026"],
+    path: "pages/web/security-headers.html",
+    lastUpdated: "2026-11-30",
+    status: "full",
+    severity: "Medium",
+    difficulty: "Beginner"
+  },
+  {
+    id: "information-disclosure",
+    title: "Information Disclosure: Exposed Files, Debug Pages & Errors",
+    category: "Web App Vulns",
+    tags: ["#information-disclosure", "#misconfig", "#recon", "#secrets", "#2026"],
+    path: "pages/web/information-disclosure.html",
+    lastUpdated: "2026-11-30",
+    status: "full",
+    severity: "High",
+    difficulty: "Beginner"
+  },
+  {
+    id: "open-redirect",
+    title: "Open Redirect",
+    category: "Web App Vulns",
+    tags: ["#open-redirect", "#phishing", "#oauth", "#client-side", "#2026"],
+    path: "pages/web/open-redirect.html",
+    lastUpdated: "2026-11-30",
+    status: "full",
+    severity: "Medium",
     difficulty: "Beginner"
   },
 
@@ -176,7 +253,7 @@ const PAGES = [
     category: "API Security",
     tags: ["#jwt", "#auth", "#api", "#2026"],
     path: "pages/api/jwt.html",
-    lastUpdated: "2026-11-29",
+    lastUpdated: "2026-11-30",
     status: "full",
     severity: "High",
     difficulty: "Intermediate"
@@ -198,7 +275,18 @@ const PAGES = [
     category: "API Security",
     tags: ["#api", "#bola", "#bfla", "#access-control", "#owasp-api-top-10", "#2026"],
     path: "pages/api/rest-api-flaws.html",
-    lastUpdated: "2026-10-02",
+    lastUpdated: "2026-11-30",
+    status: "full",
+    severity: "High",
+    difficulty: "Beginner"
+  },
+  {
+    id: "bopla",
+    title: "BOPLA: Mass Assignment & Excessive Data Exposure",
+    category: "API Security",
+    tags: ["#api", "#bopla", "#mass-assignment", "#data-exposure", "#owasp-api-top-10", "#2026"],
+    path: "pages/api/bopla.html",
+    lastUpdated: "2026-11-30",
     status: "full",
     severity: "High",
     difficulty: "Beginner"
@@ -238,6 +326,17 @@ const PAGES = [
     lastUpdated: "2026-11-29",
     status: "full",
     severity: "Critical",
+    difficulty: "Intermediate"
+  },
+  {
+    id: "subdomain-takeover",
+    title: "Subdomain Takeover & Broken-Link Hijacking",
+    category: "Cloud / Misconfig",
+    tags: ["#subdomain-takeover", "#dns", "#cloud", "#misconfig", "#2026"],
+    path: "pages/cloud/subdomain-takeover.html",
+    lastUpdated: "2026-11-30",
+    status: "full",
+    severity: "High",
     difficulty: "Intermediate"
   },
   {
@@ -305,7 +404,7 @@ const PAGES = [
     category: "Business Logic Flaws",
     tags: ["#business-logic", "#race-condition", "#toctou", "#2026"],
     path: "pages/logic/race-condition-exploits.html",
-    lastUpdated: "2026-10-02",
+    lastUpdated: "2026-11-30",
     status: "full",
     severity: "High",
     difficulty: "Advanced"
@@ -316,10 +415,21 @@ const PAGES = [
     category: "Business Logic Flaws",
     tags: ["#business-logic", "#idor", "#price-manipulation", "#2026"],
     path: "pages/logic/price-manipulation.html",
-    lastUpdated: "2026-10-02",
+    lastUpdated: "2026-11-30",
     status: "full",
     severity: "Medium",
     difficulty: "Beginner"
+  },
+  {
+    id: "business-constraints",
+    title: "Business Constraint Bypass & Date Manipulation",
+    category: "Business Logic Flaws",
+    tags: ["#business-logic", "#limits", "#date-manipulation", "#owasp-api-top-10", "#2026"],
+    path: "pages/logic/business-constraints.html",
+    lastUpdated: "2026-11-30",
+    status: "full",
+    severity: "Medium",
+    difficulty: "Intermediate"
   },
 
   // ---------------- CI/CD & Secrets Security ----------------

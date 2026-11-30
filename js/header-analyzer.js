@@ -112,7 +112,7 @@
           status: "missing", severity: "high", header: "Strict-Transport-Security",
           simple: "The browser is never told to always use the secure version of this site. Someone on the same wifi can push you to the plain, readable version and spy.",
           why: "Without HSTS, a user's very first visit (or any visit after clearing cookies, or on a new device) can be silently downgraded from HTTPS to plain HTTP by an on-path attacker — for example on public wifi — who can then read or tamper with traffic before the browser ever enforces HTTPS-only for this site.",
-          vuln: "Session Management Flaws", vulnLink: "pages/web/session-flaws.html",
+          vuln: "Security Headers & Clickjacking", vulnLink: "pages/web/security-headers.html",
           fix: "Strict-Transport-Security: max-age=31536000; includeSubDomains; preload"
         }];
       }
@@ -124,7 +124,7 @@
           status: "weak", severity: "medium", header: "Strict-Transport-Security",
           simple: "The \"always use secure\" rule runs out after only " + Math.max(1, Math.round(maxAge / 86400)) + " day(s). After that, the browser may go back to the unsafe version.",
           why: "max-age is only " + maxAge + " seconds (about " + Math.max(1, Math.round(maxAge / 86400)) + " day" + (Math.round(maxAge / 86400) === 1 ? "" : "s") + "). Once that window passes without a fresh visit, the browser goes back to allowing plain HTTP for this site. Guidance is at least 6 months, ideally a full year.",
-          vuln: "Session Management Flaws", vulnLink: "pages/web/session-flaws.html",
+          vuln: "Security Headers & Clickjacking", vulnLink: "pages/web/security-headers.html",
           fix: "Strict-Transport-Security: max-age=31536000; includeSubDomains; preload"
         });
       }
@@ -133,7 +133,7 @@
           status: "weak", severity: "low", header: "Strict-Transport-Security",
           simple: "The \"always use secure\" rule covers the main site but not its sub-addresses. An old, forgotten sub-address can still be reached the unsafe way.",
           why: "Missing includeSubDomains — a single forgotten or legacy subdomain can still be reached over plain HTTP, which is often exactly the weak point an attacker looks for first.",
-          vuln: "Session Management Flaws", vulnLink: "pages/web/session-flaws.html",
+          vuln: "Security Headers & Clickjacking", vulnLink: "pages/web/security-headers.html",
           fix: "Strict-Transport-Security: max-age=31536000; includeSubDomains; preload"
         });
       }
@@ -151,7 +151,7 @@
           status: "missing", severity: "medium", header: "X-Frame-Options",
           simple: "Another website can show this page invisibly inside its own page and trick visitors into clicking its buttons. This trick is called clickjacking.",
           why: "Nothing stops this page from being loaded inside an invisible <iframe> on an attacker's site (clickjacking / UI redressing). The attacker overlays their own content on top and tricks a logged-in victim into clicking what they think is a harmless button, while really clicking \"delete account\", \"transfer funds\", or similar on this site underneath. The modern equivalent of this header is the CSP frame-ancestors directive, which also supports an origin allow-list instead of all-or-nothing.",
-          vuln: null,
+          vuln: "Clickjacking (Security Headers)", vulnLink: "pages/web/security-headers.html",
           fix: "X-Frame-Options: DENY"
         }];
       }
@@ -160,7 +160,7 @@
           status: "weak", severity: "medium", header: "X-Frame-Options",
           simple: "The header uses an old setting that no browser supports anymore, so it protects nothing.",
           why: "The ALLOW-FROM directive is deprecated and ignored by every modern browser (Chrome, Firefox, Edge, and Safari all dropped support years ago) — so even though this header looks configured, it currently provides no framing protection at all in practice.",
-          vuln: null,
+          vuln: "Clickjacking (Security Headers)", vulnLink: "pages/web/security-headers.html",
           fix: "X-Frame-Options: SAMEORIGIN\n(or use CSP's frame-ancestors directive, which supports a real origin allow-list)"
         }];
       }
@@ -175,7 +175,7 @@
           status: "missing", severity: "low", header: "X-Content-Type-Options",
           simple: "Browsers may guess what type a file is instead of trusting the server. A harmless-looking file could then be treated as a script.",
           why: "Without nosniff, some browsers can MIME-sniff a response into a different content type than the server declared. On a site that lets users upload or host files, a file meant to be downloaded as harmless plain text or an image can sometimes be sniffed and rendered as HTML/script instead — turning a file-upload feature into a stored-XSS vector.",
-          vuln: "Insecure File Upload", vulnLink: "pages/files/file-upload.html",
+          vuln: "Security Headers & Clickjacking", vulnLink: "pages/web/security-headers.html",
           fix: "X-Content-Type-Options: nosniff"
         }];
       }
@@ -184,7 +184,7 @@
           status: "weak", severity: "low", header: "X-Content-Type-Options",
           simple: "The header has a value that browsers ignore. Only the exact word nosniff works.",
           why: "The only value browsers recognize for this header is exactly 'nosniff' — any other value (including \"" + v + "\") is silently ignored, so this currently behaves identically to not having the header at all.",
-          vuln: "Insecure File Upload", vulnLink: "pages/files/file-upload.html",
+          vuln: "Security Headers & Clickjacking", vulnLink: "pages/web/security-headers.html",
           fix: "X-Content-Type-Options: nosniff"
         }];
       }
@@ -199,7 +199,7 @@
           status: "missing", severity: "low", header: "Referrer-Policy",
           simple: "When a visitor clicks a link, the browser may tell the next site the full address they came from. That address can contain private codes.",
           why: "With no explicit policy, the browser's own default applies (which varies, and historically leaked more than today's defaults). If any URL on this site ever contains sensitive data in the path or query string — a password-reset token, a session identifier, a search term — the full URL can leak to any third-party resource loaded on the page (ads, analytics, external images) via the Referer header.",
-          vuln: "Session Management Flaws", vulnLink: "pages/web/session-flaws.html",
+          vuln: "Security Headers & Clickjacking", vulnLink: "pages/web/security-headers.html",
           fix: "Referrer-Policy: strict-origin-when-cross-origin"
         }];
       }
@@ -208,7 +208,7 @@
           status: "weak", severity: "medium", header: "Referrer-Policy",
           simple: "This setting always shares the full address with every other site, even over the unsafe version of the web.",
           why: "'unsafe-url' always sends the full URL — including the path and query string — to every destination, even a different origin, even over plain HTTP. It's the single leakiest value this header can have.",
-          vuln: "Session Management Flaws", vulnLink: "pages/web/session-flaws.html",
+          vuln: "Security Headers & Clickjacking", vulnLink: "pages/web/security-headers.html",
           fix: "Referrer-Policy: strict-origin-when-cross-origin"
         }];
       }
@@ -223,7 +223,7 @@
           status: "missing", severity: "low", header: "Permissions-Policy",
           simple: "Nothing limits which device features (camera, microphone, location) this page, or anything inside it, may ask for.",
           why: "No restriction on which powerful browser features (camera, microphone, geolocation, USB, payment APIs) this page — or anything embedded in it, like a compromised third-party script or an iframe — is allowed to request access to.",
-          vuln: null,
+          vuln: "Security Headers & Clickjacking", vulnLink: "pages/web/security-headers.html",
           fix: "Permissions-Policy: geolocation=(), camera=(), microphone=(), payment=()"
         }];
       }
@@ -298,7 +298,7 @@
           status: "weak", severity: "medium", header: "Access-Control-Allow-Origin",
           simple: "This pair of settings is broken. Browsers refuse it, so as shown it leaks nothing. But it often means the server copies whatever website asks, which would be serious. Test that next.",
           why: "Browsers reject Access-Control-Allow-Origin: * together with Access-Control-Allow-Credentials: true, so this exact response can't be read cross-site with cookies. The configuration is still wrong, and it often comes from code that reflects the request's Origin header. Resend the request with Origin: https://evil.example. If that origin comes back with Allow-Credentials: true, any website can make logged-in requests for a visitor and read the answers (high or critical). Fix it with a server-side allow-list of trusted origins.",
-          vuln: "REST API Flaws", vulnLink: "pages/api/rest-api-flaws.html",
+          vuln: "CORS Misconfiguration", vulnLink: "pages/web/cors.html",
           fix: "Access-Control-Allow-Origin: https://trusted-app.example.com\nAccess-Control-Allow-Credentials: true\nVary: Origin"
         }];
       }
@@ -307,7 +307,7 @@
           status: "weak", severity: "high", header: "Access-Control-Allow-Origin",
           simple: "The site trusts the special 'null' origin with logged-in answers. Any page can pretend to be 'null' from a sandboxed frame and read them.",
           why: "Sandboxed iframes, data: URLs and some redirects send Origin: null. Allowing null with credentials lets an attacker's page read authenticated responses. Never allow-list null.",
-          vuln: "REST API Flaws", vulnLink: "pages/api/rest-api-flaws.html",
+          vuln: "CORS Misconfiguration", vulnLink: "pages/web/cors.html",
           fix: "Access-Control-Allow-Origin: https://trusted-app.example.com\nAccess-Control-Allow-Credentials: true\nVary: Origin"
         }];
       }
@@ -316,7 +316,7 @@
           status: "weak", severity: "low", header: "Access-Control-Allow-Origin",
           simple: "Any website can read this answer. That is fine for public data, but a problem if the answer holds private details.",
           why: "Wildcard CORS (*) is fine for a response that's genuinely public and identical for every visitor (e.g. a static public API with no per-user data). It's a real problem specifically when the response body is personalized or sensitive — check whether this exact response contains anything user-specific; if it does, any website's JavaScript can currently read it on a visiting user's behalf. If so, replace * with an explicit allow-list of trusted origins.",
-          vuln: "REST API Flaws", vulnLink: "pages/api/rest-api-flaws.html",
+          vuln: "CORS Misconfiguration", vulnLink: "pages/web/cors.html",
           fix: "Access-Control-Allow-Origin: https://trusted-app.example.com"
         }];
       }
@@ -325,7 +325,7 @@
           status: "weak", severity: "low", header: "Access-Control-Allow-Origin",
           simple: "One website may read logged-in answers. That is fine if it is a trusted site. Make sure the server is not simply copying whatever website asks.",
           why: "A specific origin with Allow-Credentials: true is the correct pattern only if the value comes from a fixed allow-list. Some servers copy the request's Origin header back. Resend the request with Origin: https://evil.example. If https://evil.example comes back here with credentials allowed, any website can read logged-in responses (high or critical).",
-          vuln: "REST API Flaws", vulnLink: "pages/api/rest-api-flaws.html",
+          vuln: "CORS Misconfiguration", vulnLink: "pages/web/cors.html",
           fix: "Access-Control-Allow-Origin: " + acao + "\nAccess-Control-Allow-Credentials: true\nVary: Origin"
         }];
       }

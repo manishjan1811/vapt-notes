@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>BOPLA: Mass Assignment &amp; Data Exposure — VAPT_Notes</title>
+<meta name="description" content="How to test Broken Object Property Level Authorization (OWASP API3:2023): extra fields in API replies, hidden fields you can write, how to confirm, and how to fix." />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content">
+      <h1>BOPLA: Mass Assignment &amp; Excessive Data Exposure <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">API Security</span>
+        Last updated: 2026-11-30
+        <span class="page-id">Page ID: <code>bopla</code></span>
+        <span class="meta-badges"><span class="badge sev-high"><svg class="icon"><use href="#icon-warning"></use></svg><span class="badge-label">Severity:</span> High</span><span class="badge diff-beginner"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Beginner</span></span>
+      </p>
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">You are allowed to see an object, but not every field in it. You are allowed to edit an object, but not every field in it. BOPLA is when the server forgets that difference.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Think of it like...</span><p>A bank lets you read and update your own form. But the form also has the "approved by manager" box, and nobody stops you ticking it.</p></div>
+          <div class="simple-card example"><span class="simple-label">Real-life example</span><p>A user search shows only names on screen. The raw reply also carries every user's phone number. A profile update also saves <code>"isAdmin":true</code>.</p></div>
+          <div class="simple-card impact"><span class="simple-label">What can go wrong</span><p>Leaked personal data, and users who give themselves admin rights, credit or free plans.</p></div>
+        </div>
+      </aside>
+
+      <section class="section">
+        <h2 id="how-the-attack-happens">How the Attack Happens</h2>
+        <ol class="flow">
+          <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Reads the full raw API reply, not just the screen.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">2. Attacker</span><span class="flow-what">Spots hidden fields, then sends some back in an update.</span></li>
+          <li class="flow-step who-app"><span class="flow-who">3. Website</span><span class="flow-what">Returns and saves whole objects, field by field, with no checks.</span></li>
+          <li class="flow-step who-safe"><span class="flow-who">4. Result</span><span class="flow-what">Private fields leak, and protected fields change.</span></li>
+        </ol>
+      </section>
+
+      <div class="quick-ref">
+        <div class="quick-ref-title"><svg class="icon"><use href="#icon-key"></use></svg> Remember These 4 Things</div>
+        <ul><li><svg class="icon"><use href="#icon-tip"></use></svg><span>BOPLA is OWASP API3:2023. It joins two older bugs: Excessive Data Exposure (read) and Mass Assignment (write).</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Read the raw JSON. The screen hides fields. The API often does not.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Field names you see in a reply are your list of fields to try writing.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>An echo in the reply is not proof. Fetch the object again to see if it stuck.</span></li></ul>
+      </div>
+
+      <section class="section">
+        <h2 id="explanation">Explanation</h2>
+        <p>
+          Authorization has levels. <a href="../web/idor.html">BOLA / IDOR</a> asks: may this user touch
+          this <em>object</em>? <a href="../web/access-control.html">BFLA</a> asks: may this user call this
+          <em>function</em>? BOPLA asks the smallest question: may this user read or write this
+          <em>property</em>, this one field, of an object they can already reach?
+        </p>
+        <p>The OWASP API Security Top 10 (2023) merged two 2019 categories into BOPLA:</p>
+        <ul>
+          <li><strong>Excessive Data Exposure</strong> (read side) &mdash; the API sends more fields than the user should see, and trusts the app to hide them.</li>
+          <li><strong>Mass Assignment</strong> (write side) &mdash; the API copies every field in the request into the database, including ones the user should never set.</li>
+        </ul>
+        <p>A third case sits between them: a field the user may <em>see</em> but not <em>change</em>, like the <code>status</code> of their own booking or the <code>paid</code> flag of their own order.</p>
+        <p>Scanners rarely flag these. A reply full of fields looks normal to a scanner. Only a person knows that <code>cardNumber</code> should not be in a user search.</p>
+      </section>
+
+      <section class="section">
+        <h2 id="how-it-works">How It Works</h2>
+        <ul>
+          <li><strong>Whole objects returned</strong> &mdash; the code returns the database row or ORM object as JSON. Password hashes, reset tokens, internal notes and other users' contact details go along for the ride.</li>
+          <li><strong>List and search endpoints</strong> &mdash; the profile page trims fields correctly, but <code>/api/users/search</code> returns full user objects for everyone it finds.</li>
+          <li><strong>Whole objects saved</strong> &mdash; code like <code>User.update(id, req.body)</code> saves every field sent, including <code>role</code>, <code>isAdmin</code>, <code>balance</code> or <code>ownerId</code>.</li>
+          <li><strong>Create is forgotten</strong> &mdash; the update endpoint filters fields, but sign-up or "create item" does not. <code>"isAdmin":true</code> on registration works.</li>
+          <li><strong>Nested objects</strong> &mdash; top-level fields are filtered, but <code>{"profile":{"role":"admin"}}</code> or <code>user[role]=admin</code> slips through.</li>
+          <li><strong>State fields</strong> &mdash; the user may edit their order, so the API accepts <code>"status":"refunded"</code> or <code>"paid":true</code> too.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2 id="checklist-bopla">Step-by-Step: BOPLA Checklist</h2>
+        <p>BOPLA is the parent. It has two halves, and no check is repeated between them: the <a href="#checklist-excessive-data-exposure">read side</a> (excessive data exposure, <code>EDE-01</code> to <code>EDE-06</code>) and the <a href="#checklist-mass-assignment">write side</a> (mass assignment, <code>MA-01</code> to <code>MA-07</code>). Fields of your own objects that you may see but not change are checked in <a href="#ma-05">MA-05</a>.</p>
+        <table class="detect-table">
+          <thead><tr><th>Mapping</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td>Checklist</td><td><code>BOPLA</code> on page <code>bopla</code>; read side <code>EDE-01</code> to <code>EDE-06</code>, write side <code>MA-01</code> to <code>MA-07</code></td></tr>
+            <tr><td>WSTG</td><td><a href="https://wstg.owasp.org/latest/16-API_Testing/03-Excessive_Data_Exposure" target="_blank" rel="noopener">WSTG-APIT-03 Excessive Data Exposure</a> (latest draft only, not in v4.2)<br><a href="https://wstg.owasp.org/latest/16-API_Testing/07-API_Mass_Assignment" target="_blank" rel="noopener">WSTG-APIT-07 API Mass Assignment</a> (latest draft only, not in v4.2)<br><a href="https://wstg.owasp.org/latest/11-Injection/19-Mass_Assignment" target="_blank" rel="noopener">WSTG-INJT-19 Mass Assignment</a> (latest draft only, not in v4.2)</td></tr>
+            <tr><td>API Top 10</td><td><a href="https://api-security.owasp.org/editions/2023/en/0xa3-broken-object-property-level-authorization/" target="_blank" rel="noopener">API3:2023 Broken Object Property Level Authorization</a> (merges API3:2019 Excessive Data Exposure and API6:2019 Mass Assignment)</td></tr>
+            <tr><td>Top 10</td><td><a href="https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/" target="_blank" rel="noopener">A01:2025 Broken Access Control</a></td></tr>
+            <tr><td>CWE</td><td>CWE-213 Exposure of Sensitive Information Due to Incompatible Policies; CWE-915 Improperly Controlled Modification of Dynamically-Determined Object Attributes</td></tr>
+            <tr><td>Last reviewed</td><td>2026-11-30</td></tr>
+          </tbody>
+        </table>
+        <h3 id="bopla-before">Before you start</h3>
+        <ul>
+          <li>Written permission for this target, with these tests in scope.</li>
+          <li>User A and User B (same role) and an Admin account. Each should own at least one object of every type: profile, order, booking, document.</li>
+          <li>Your role matrix: which role may <em>read</em> and which may <em>change</em> each field.</li>
+          <li>Burp with Logger on, <code>jq</code>, and optionally Burp's Param Miner extension or Arjun to guess hidden parameter names.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2 id="checklist-excessive-data-exposure">Read Side: Excessive Data Exposure Checks</h2>
+        <table class="detect-table">
+          <thead><tr><th>Mapping</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td>Checklist</td><td><code>EDE</code> on page <code>bopla</code>; checks <code>EDE-01</code> to <code>EDE-06</code></td></tr>
+            <tr><td>WSTG</td><td><a href="https://wstg.owasp.org/latest/16-API_Testing/03-Excessive_Data_Exposure" target="_blank" rel="noopener">WSTG-APIT-03 Excessive Data Exposure</a> (latest draft only, not in v4.2)</td></tr>
+            <tr><td>API Top 10</td><td><a href="https://api-security.owasp.org/editions/2023/en/0xa3-broken-object-property-level-authorization/" target="_blank" rel="noopener">API3:2023 Broken Object Property Level Authorization</a> (read side; was API3:2019 Excessive Data Exposure)</td></tr>
+            <tr><td>CWE</td><td>CWE-213 Exposure of Sensitive Information Due to Incompatible Policies</td></tr>
+            <tr><td>Last reviewed</td><td>2026-11-30</td></tr>
+          </tbody>
+        </table>
+        <h3 id="ede-checks">Checks, cheapest first</h3>
+        <ol class="workflow-steps">
+          <li class="workflow-step" id="ede-01">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">EDE-01</span>Raw reply vs the screen</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Click through every screen as User A with Burp on. For each JSON reply, compare its fields with what the screen shows.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the reply carries private fields the screen never uses: other people's details, secrets or internal flags.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the extra fields are harmless (IDs, timestamps, public profile data), or they are User A's own non-secret profile data. User A's own password hash, MFA seed, reset token or internal risk flags still count as exposure.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="ede-02">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">EDE-02</span>Search history for sensitive field names</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>In Burp's HTTP history or Logger, search responses for <code>password</code>, <code>hash</code>, <code>token</code>, <code>secret</code>, <code>card</code>, <code>phone</code>, <code>email</code>, <code>dob</code>, <code>address</code>, <code>isAdmin</code>, <code>internal</code>, <code>cost</code>.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a match holds real sensitive data that this user should not see.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the values are masked (<code>****1111</code>), empty, or User A's own non-secret profile data.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="ede-03">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">EDE-03</span>Lists, search and "other people" endpoints</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>As User A, use user search, comments, reviews, team members, leaderboards and chat. Read what each result says about User B.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>results include User B's private fields, such as email, phone or address, that the screen does not show.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>results carry only public fields.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="ede-04">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">EDE-04</span>Ask for more fields</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Add <code>?fields=*</code>, <code>?include=all</code>, <code>?expand=user</code> or <code>?view=full</code>. In GraphQL, ask for fields the app's own queries never request (see the <a href="graphql.html">GraphQL page</a>).</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the server returns hidden or sensitive fields.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the parameters are ignored or rejected, or the extra fields are public.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="ede-05">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">EDE-05</span>Other clients and formats</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Repeat EDE-01 on the mobile app's API, older API versions, CSV and PDF exports, and error replies.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>any of them returns more than the website's version.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>they all return the same allowed fields.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="ede-06">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">EDE-06</span>Same endpoint, different roles</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Call the same endpoint as User A and as Admin, and compare the fields.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>User A gets admin-only fields, such as internal notes, cost prices or other users' details.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>each role gets its own trimmed view.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section">
+        <h2 id="checklist-mass-assignment">Write Side: Mass Assignment Checks</h2>
+        <p>MA-05 is the property-level core of BOPLA: fields of User A's own objects that User A may see but not change.</p>
+        <table class="detect-table">
+          <thead><tr><th>Mapping</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td>Checklist</td><td><code>MA</code> on page <code>bopla</code>; checks <code>MA-01</code> to <code>MA-07</code></td></tr>
+            <tr><td>WSTG</td><td><a href="https://wstg.owasp.org/latest/16-API_Testing/07-API_Mass_Assignment" target="_blank" rel="noopener">WSTG-APIT-07 API Mass Assignment</a> (latest draft only, not in v4.2)<br><a href="https://wstg.owasp.org/latest/11-Injection/19-Mass_Assignment" target="_blank" rel="noopener">WSTG-INJT-19 Mass Assignment</a> (latest draft only, not in v4.2)</td></tr>
+            <tr><td>API Top 10</td><td><a href="https://api-security.owasp.org/editions/2023/en/0xa3-broken-object-property-level-authorization/" target="_blank" rel="noopener">API3:2023 Broken Object Property Level Authorization</a> (write side; was API6:2019 Mass Assignment)</td></tr>
+            <tr><td>CWE</td><td>CWE-915 Improperly Controlled Modification of Dynamically-Determined Object Attributes</td></tr>
+            <tr><td>Last reviewed</td><td>2026-11-30</td></tr>
+          </tbody>
+        </table>
+        <h3 id="ma-checks">Checks, cheapest first</h3>
+        <ol class="workflow-steps">
+          <li class="workflow-step" id="ma-01">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">MA-01</span>Send the whole object back</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Copy the full JSON from a <code>GET</code> of User A's profile. Send it back with <code>PUT</code> or <code>PATCH</code>, with one protected value changed, such as <code>"role":"admin"</code>.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a fresh <code>GET</code> shows the protected value changed.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>it is ignored, or rejected with an error.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="ma-02">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">MA-02</span>Add privilege fields one at a time</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Add <code>role</code>, <code>isAdmin</code>, <code>verified</code>, <code>emailVerified</code>, <code>plan</code>, <code>credits</code> or <code>balance</code> to a normal profile update, one per request. Match the app's naming style (<code>isAdmin</code> or <code>is_admin</code>).</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a fresh <code>GET</code> shows the field changed, and it unlocks something: an admin page, a paid feature, more credit.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the field is ignored or rejected. A field that saves but changes nothing is low impact.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="ma-03">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">MA-03</span>Create and sign-up endpoints</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Repeat MA-02 on sign-up and every "create" request: create team, create order, invite user.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the new object is created with the extra field set.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>extra fields are ignored or rejected on create as well.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="ma-04">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">MA-04</span>Ownership fields</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>On an object User A owns, set <code>ownerId</code>, <code>userId</code> or <code>accountId</code> to User B's ID. On create, set it to User B's ID.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the object moves into, or is created inside, User B's account.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the owner always comes from the session.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="ma-05">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">MA-05</span>State fields on your own objects</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Change only a field User A may see but not set: booking <code>status</code>, order <code>paid</code> or <code>total</code>, review <code>approved</code>, subscription <code>expiresAt</code>.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the change sticks and has an effect: the booking shows as approved, the order as paid.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the field is read-only for this role and the change is ignored or rejected.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="ma-06">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">MA-06</span>Nested and form-encoded shapes</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>If flat fields fail, put them inside the nested object the app uses (<code>{"user":{"role":"admin"}}</code>), and in form bodies as <code>user[role]=admin</code>.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the nested or bracket version sticks.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>every shape is ignored or rejected.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="ma-07">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">MA-07</span>Same field, each role</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Send the MA-05 change with each role's token: user, manager, admin.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a role that should not change the field can change it.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>only the roles in your role matrix can change it.</p>
+            </div>
+          </li>
+        </ol>
+      </section>
+
+      <section class="section">
+        <h2 id="bopla-evidence-and-fix">BOPLA: Evidence And Fix</h2>
+        <h3 id="bopla-evidence">Evidence to capture</h3>
+        <ul>
+          <li>Read side: the request, the raw reply with the sensitive fields marked, and the screen that hides them. Use User B's data as the "other user", never real people's.</li>
+          <li>Write side: the write request with the extra field, then a fresh <code>GET</code> in a new request showing that it stuck.</li>
+          <li>The effect: the page, feature or balance that changed because of the field.</li>
+          <li>Clean-up: what you set back, or which test records the client should reset.</li>
+        </ul>
+        <h3 id="bopla-fix">For developers</h3>
+        <p><strong>Principle:</strong> allowlist both directions. Replies contain only the fields this role may read; writes accept only the fields this role may set, and the owner comes from the session.</p>
+        <div class="code-block">
+          <div class="code-block-header"><span>Node.js — reply allowlist (read side)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>// Read side: build replies from an allowlist. Never res.json(dbUser).
+const publicUser = (u) =&gt; ({ id: u.id, name: u.name, avatarUrl: u.avatarUrl });
+res.json(results.map(publicUser));</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Node.js (zod) — input allowlist (write side)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>// Write side: accept only listed fields. .strict() turns unknown keys
+// such as "role" or "isAdmin" into an error instead of saving them.
+const ProfileUpdate = z.object({
+  name: z.string().max(80).optional(),
+  bio: z.string().max(500).optional(),
+}).strict();
+
+app.patch("/api/users/me", async (req, res) =&gt; {
+  const data = ProfileUpdate.parse(req.body);
+  const user = await db.user.update({ where: { id: req.session.userId }, data });
+  res.json(publicUser(user));
+});</code></pre>
+        </div>
+        <p>OWASP guidance: <a href="https://cheatsheetseries.owasp.org/cheatsheets/Mass_Assignment_Cheat_Sheet.html" target="_blank" rel="noopener">Mass Assignment Cheat Sheet</a> and <a href="https://cheatsheetseries.owasp.org/cheatsheets/Authorization_Cheat_Sheet.html" target="_blank" rel="noopener">Authorization Cheat Sheet</a>. More fixes are listed under Remediation Guidance below.</p>
+        <p class="related-checklists"><strong>Related checklists:</strong> <a href="../web/access-control.html#checklist-vertical">Vertical access control</a> &middot; <a href="../web/access-control.html#checklist-bfla">BFLA</a> &middot; <a href="../web/idor.html#id-enumeration">ID enumeration: object IDs</a> &middot; <a href="jwt.html#checklist-jwt">JWT</a></p>
+      </section>
+
+      <section class="section">
+        <h2 id="example-payloads">Example Payloads</h2>
+        <div class="code-block">
+          <div class="code-block-header"><span>List every field in a JSON reply (needs jq)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>curl -s -H 'Authorization: Bearer &lt;TOKEN&gt;' &lt;TARGET_URL&gt;/api/users/search?q=a \
+  | jq -r '[paths(scalars) | map(select(type == "string")) | join(".")] | unique[]'</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Mass assignment on sign-up</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>curl -i -X POST &lt;TARGET_URL&gt;/api/users -H 'Content-Type: application/json' \
+  -d '{"email":"&lt;TEST_EMAIL&gt;","password":"&lt;TEST_PASSWORD&gt;","isAdmin":true}'</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Nested and form-encoded variants</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code># JSON, nested
+curl -i -X PATCH &lt;TARGET_URL&gt;/api/users/me -H 'Authorization: Bearer &lt;TOKEN&gt;' \
+  -H 'Content-Type: application/json' -d '{"bio":"hi","profile":{"role":"admin"}}'
+
+# Form-encoded, bracket style
+curl -i -X POST &lt;TARGET_URL&gt;/account/update -H 'Cookie: &lt;SESSION_COOKIE&gt;' \
+  --data-urlencode 'user[bio]=hi' --data-urlencode 'user[role]=admin'</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Property-level write on your own order</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>curl -i -X PATCH &lt;TARGET_URL&gt;/api/orders/&lt;YOUR_ORDER_ID&gt; -H 'Authorization: Bearer &lt;TOKEN&gt;' \
+  -H 'Content-Type: application/json' -d '{"note":"leave at door","status":"paid"}'
+# Then check it really stuck:
+curl -s -H 'Authorization: Bearer &lt;TOKEN&gt;' &lt;TARGET_URL&gt;/api/orders/&lt;YOUR_ORDER_ID&gt; | jq .status</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Hidden parameter discovery with Arjun (JSON body)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>arjun -u &lt;TARGET_URL&gt;/api/users/me -m JSON --headers 'Authorization: Bearer &lt;TOKEN&gt;'</code></pre>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 id="burp-suite-walkthrough-a-user-search-that-leaks-everything">Burp Suite Walkthrough: A User Search That Leaks Everything</h2>
+        <p>The search box shows a list of names. Here is the raw reply behind it, for a normal logged-in user.</p>
+        <div class="burp-walkthrough">
+          <div>
+            <div class="burp-panel-header is-request"><svg class="icon"><use href="#icon-request"></use></svg> Request — the search the page sends</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>GET /api/users/search?q=sam HTTP/1.1
+Host: api.example.com
+Authorization: Bearer usr_1002_normal_token</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">normal user token</span><span class="bwhat">Any logged-in user can run this search. That is fine. The question is what each result contains.</span></li>
+            </ul>
+          </div>
+          <div>
+            <div class="burp-panel-header is-response"><svg class="icon"><use href="#icon-response"></use></svg> Response — far more than the screen shows</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw response</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>HTTP/1.1 200 OK
+Content-Type: application/json
+
+[{"id":"usr_2002","name":"Sam Test","email":"sam.test@example.com",
+  "phone":"+1-555-0142","cardNumber":"4111111111111111",
+  "passwordHash":"$2b$12$examplehashexamplehashexampleha","isAdmin":false}]</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">screen shows "name"</span><span class="bwhat">The page only renders <code>name</code>. Everything else is sent to every user's browser and hidden by the app. Anyone with Burp or DevTools sees it.</span></li>
+              <li><span class="bkey">phone, cardNumber, passwordHash</span><span class="bwhat">Another user's private data, returned to a stranger. The fix is not in the app's screen. The API must build the reply from an allowlist of safe fields.</span></li>
+              <li><span class="bkey">"isAdmin":false</span><span class="bwhat">Also a hint for the write side. Now you know the exact field name to try in a profile update.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 id="different-on-different-tech-stacks">Different On Different Tech Stacks</h2>
+        <div class="stack-grid">
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Node.js (Mongoose, Prisma, Sequelize)</div>
+            <p><code>Model.findByIdAndUpdate(id, req.body)</code> or <code>prisma.user.update({ data: req.body })</code> saves every field sent. Returning <code>res.json(user)</code> sends every column back. Pick fields by hand, or validate with a schema that rejects unknown keys.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Spring (Java)</div>
+            <p>Binding <code>@RequestBody</code> straight to a JPA entity makes every column writable. Spring Boot also turns off Jackson's <code>FAIL_ON_UNKNOWN_PROPERTIES</code> by default, so extra fields are silently accepted. Use separate request and response DTOs.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Django REST Framework</div>
+            <p><code>fields = "__all__"</code> on a <code>ModelSerializer</code> exposes and accepts every model field. List fields by name, and mark sensitive ones in <code>read_only_fields</code>, or leave them out.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Rails and Laravel</div>
+            <p>Rails uses strong parameters (<code>params.require(:user).permit(:bio)</code>). Laravel uses <code>$fillable</code> or <code>$guarded</code> on models. Both work, until someone adds <code>:role</code> to the permit list or sets <code>$guarded = []</code>.</p>
+          </div>
+        </div>
+      </section>
+
+      <section class="section">
+        <h2 id="detection-tips">Detection Tips</h2>
+        <table class="detect-table">
+          <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
+          <tbody>
+            <tr><td>Reply vs screen diff</td><td>Fields in raw JSON that the screen never uses, especially about other users.</td></tr>
+            <tr><td>Keyword search</td><td>Search all Burp history for <code>password</code>, <code>token</code>, <code>card</code>, <code>phone</code>, <code>isAdmin</code>, <code>internal</code>.</td></tr>
+            <tr><td>Field injection</td><td>Extra fields added one at a time to create and update requests, including nested shapes.</td></tr>
+            <tr><td>Persistence check</td><td>A fresh <code>GET</code> after each write shows whether the field really changed.</td></tr>
+            <tr><td>Automated helpers</td><td>Burp's Param Miner extension and Arjun guess hidden parameter names. You still judge each result by hand.</td></tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section class="section">
+        <h2 id="defenses-that-fail">Defenses That Fail</h2>
+        <ul>
+          <li><strong>Hiding fields in the front end</strong> &mdash; the data has already reached the browser.</li>
+          <li><strong>A blocklist of bad field names</strong> &mdash; it misses <code>is_admin</code> when it blocks <code>isAdmin</code>, and misses nested shapes. Allowlists are safer.</li>
+          <li><strong>Type checks only</strong> &mdash; checking that <code>role</code> is a string does not check whether this user may set it.</li>
+          <li><strong>"Read-only" in the API docs only</strong> &mdash; documentation does not enforce anything.</li>
+        </ul>
+      </section>
+
+      <section class="section">
+        <h2 id="remediation-guidance">Remediation Guidance</h2>
+        <ul>
+          <li>Build every reply from an explicit list of fields for that endpoint and role (a response DTO or serializer). Never return a raw database object.</li>
+          <li>Accept only an explicit list of writable fields per endpoint and role (an input DTO). Reject unknown fields with an error instead of ignoring them silently.</li>
+          <li>Treat state fields (<code>status</code>, <code>paid</code>, <code>role</code>, <code>ownerId</code>) as server-controlled. Change them only through dedicated actions that check permission.</li>
+          <li>Describe requests and replies with a schema (for example OpenAPI with <code>additionalProperties: false</code>) and validate both directions.</li>
+          <li>Add tests that send forbidden fields and check they are rejected, and tests that check replies do not contain sensitive fields.</li>
+        </ul>
+        <p>OWASP's <a href="https://cheatsheetseries.owasp.org/cheatsheets/Mass_Assignment_Cheat_Sheet.html" target="_blank" rel="noopener">Mass Assignment Cheat Sheet</a> lists the allowlist and DTO options for each major framework.</p>
+      </section>
+
+      <section class="section">
+        <h2 id="reference-links">Reference Links</h2>
+        <ul class="ref-list">
+          <li><a href="https://api-security.owasp.org/editions/2023/en/0xa3-broken-object-property-level-authorization/" target="_blank" rel="noopener">OWASP API Security Top 10 — API3:2023 Broken Object Property Level Authorization</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://cheatsheetseries.owasp.org/cheatsheets/Mass_Assignment_Cheat_Sheet.html" target="_blank" rel="noopener">OWASP — Mass Assignment Cheat Sheet</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://portswigger.net/web-security/api-testing" target="_blank" rel="noopener">PortSwigger — API testing (mass assignment, hidden parameters)</a><span class="ref-source">PortSwigger</span></li>
+        </ul>
+      </section>
+      <section class="related-pages">
+        <h2 id="related-pages"><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="rest-api-flaws.html"><span>REST API Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../web/access-control.html"><span>Vertical Access Control &amp; BFLA</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../web/idor.html"><span>Insecure Direct Object Reference (IDOR)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../guide/logic-checklists.html"><span>Checklists: 11 Bugs Scanners Miss</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+      </section>
+
+      <div class="mark-understood" data-page-id="bopla">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I've read this and understand how to test BOPLA, mass assignment and excessive data exposure.</label>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>

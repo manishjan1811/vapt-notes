@@ -19,7 +19,8 @@
       <h1>Server-Side Request Forgery (SSRF) <span class="status-badge full">FULL</span></h1>
       <p class="page-meta">
         <span class="category-chip">Web App Vulns</span>
-        Last updated: 2026-11-29
+        Last updated: 2026-11-30
+        <span class="page-id">Page ID: <code>ssrf</code></span>
         <span class="meta-badges"><span class="badge sev-critical"><svg class="icon"><use href="#icon-danger"></use></svg><span class="badge-label">Severity:</span> Critical</span><span class="badge diff-advanced"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Advanced</span></span>
       </p>
       <aside class="simple-box">
@@ -33,7 +34,7 @@
       </aside>
 
       <section class="section">
-        <h2>How the Attack Happens</h2>
+        <h2 id="how-the-attack-happens">How the Attack Happens</h2>
         <ol class="flow">
           <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Gives the site a special link instead of a normal one.</span></li>
           <li class="flow-step who-app"><span class="flow-who">2. Website</span><span class="flow-what">Its server opens that link on the attacker's behalf.</span></li>
@@ -49,7 +50,7 @@
 
 
       <section class="section">
-        <h2>Explanation</h2>
+        <h2 id="explanation">Explanation</h2>
         <p>
           SSRF happens when an app fetches a link that you partly control. The app does not check
           where that link actually goes. So you can force the server to visit places it should
@@ -64,7 +65,7 @@
 
 
       <section class="section">
-        <h2>How It Works</h2>
+        <h2 id="how-it-works">How It Works</h2>
         <p>
           Common weak spots include a "fetch URL for preview" feature and a webhook setup field.
           Also watch a PDF or image tool that loads remote files. An "import from URL" button
@@ -76,7 +77,7 @@
       </section>
 
       <section class="section">
-        <h2>Step-by-Step: How To Test For It</h2>
+        <h2 id="step-by-step-how-to-test-for-it">Step-by-Step: How To Test For It</h2>
         <ol class="workflow-steps">
           <li class="workflow-step">
             <span class="step-num"></span>
@@ -117,7 +118,7 @@
       </section>
 
       <section class="section">
-        <h2>Example Payloads</h2>
+        <h2 id="example-payloads">Example Payloads</h2>
         <div class="code-block">
           <div class="code-block-header"><span>Cloud metadata endpoint (well-known test target used industry-wide in SSRF docs)</span><button type="button" class="copy-btn">Copy</button></div>
           <pre><code>http://169.254.169.254/latest/meta-data/</code></pre>
@@ -142,7 +143,7 @@
       </section>
 
       <section class="section">
-        <h2>Burp Suite Walkthrough: Reaching Cloud Metadata via an Avatar URL</h2>
+        <h2 id="burp-suite-walkthrough-reaching-cloud-metadata-via-an-avatar-url">Burp Suite Walkthrough: Reaching Cloud Metadata via an Avatar URL</h2>
         <p>This "set profile picture from a URL" feature fetches the image on the server and returns it. Pointing it at the cloud metadata address instead leaks cloud role info:</p>
         <div class="burp-walkthrough">
           <div>
@@ -179,7 +180,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>Different On Different Tech Stacks</h2>
+        <h2 id="different-on-different-tech-stacks">Different On Different Tech Stacks</h2>
         <div class="stack-grid">
           <div class="stack-card">
             <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Any cloud-hosted stack</div>
@@ -201,7 +202,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>Detection Tips</h2>
+        <h2 id="detection-tips">Detection Tips</h2>
         <table class="detect-table">
           <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
           <tbody>
@@ -214,7 +215,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>Common WAF/Filter Bypasses</h2>
+        <h2 id="common-waf-filter-bypasses">Common WAF/Filter Bypasses</h2>
         <ul>
           <li>Other ways to write <code>127.0.0.1</code>: decimal (<code>2130706433</code>), octal, or hex (<code>0x7f000001</code>)</li>
           <li>IPv6 loopback form: <code>[::1]</code></li>
@@ -230,7 +231,7 @@ Content-Type: application/json
 
 
       <section class="section">
-        <h2>Remediation Guidance</h2>
+        <h2 id="remediation-guidance">Remediation Guidance</h2>
         <ul>
           <li>Allowlist the exact hosts and schemes you trust. Deny everything else by default.</li>
           <li>Turn off URL schemes you do not use, like <code>file://</code>, <code>gopher://</code>, and <code>dict://</code>, in your HTTP client.</li>
@@ -240,16 +241,16 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>Reference Links</h2>
+        <h2 id="reference-links">Reference Links</h2>
         <ul class="ref-list">
-          <li><a href="https://owasp.org/Top10/A10_2021-Server-Side_Request_Forgery_%28SSRF%29/" target="_blank" rel="noopener">OWASP Top 10 — A10:2021 SSRF</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/" target="_blank" rel="noopener">OWASP Top 10:2025 — A01 Broken Access Control (SSRF, CWE-918, was A10:2021 and now sits here)</a><span class="ref-source">OWASP</span></li>
           <li><a href="https://portswigger.net/web-security/ssrf" target="_blank" rel="noopener">PortSwigger — SSRF Academy</a><span class="ref-source">PortSwigger</span></li>
           <li><a href="https://nvd.nist.gov/vuln/detail/CVE-2021-21973" target="_blank" rel="noopener">CVE-2021-21973 — VMware vCenter Server plugin SSRF</a><span class="ref-source">NVD</span></li>
         </ul>
       </section>
       <section class="related-pages">
-        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
-        <div class="related-grid"><a class="related-card" href="../cloud/aws-s3-iam.html"><span>AWS S3 & IAM Misconfigurations</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../cloud/docker.html"><span>Docker Misconfigurations</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../api/rest-api-flaws.html"><span>REST API Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+        <h2 id="related-pages"><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="../cloud/aws-s3-iam.html"><span>AWS S3 & IAM Misconfigurations</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../cloud/docker.html"><span>Docker Misconfigurations</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../api/rest-api-flaws.html"><span>REST API Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="open-redirect.html"><span>Open Redirect</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
       </section>
 
       <div class="mark-understood" data-page-id="ssrf">

@@ -1,0 +1,366 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>Information Disclosure — VAPT_Notes</title>
+<meta name="description" content="How to find information disclosure: exposed .env, .git and backup files, debug pages, stack traces and directory listings, with safe proof and fixes." />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content">
+      <h1>Information Disclosure: Exposed Files, Debug Pages &amp; Errors <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">Web App Vulns</span>
+        Last updated: 2026-11-30
+        <span class="page-id">Page ID: <code>information-disclosure</code></span>
+        <span class="meta-badges"><span class="badge sev-high"><svg class="icon"><use href="#icon-warning"></use></svg><span class="badge-label">Severity:</span> High</span><span class="badge diff-beginner"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Beginner</span></span>
+      </p>
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">Information disclosure means a site shows things it should keep private: secret files, internal error details, or its own source code.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Think of it like...</span><p>A shop that leaves the back-office door open, with the safe's code on a sticky note inside.</p></div>
+          <div class="simple-card example"><span class="simple-label">Real-life example</span><p>A visitor opens <code>example.com/.env</code> and sees the database password and the payment API key in plain text.</p></div>
+          <div class="simple-card impact"><span class="simple-label">What can go wrong</span><p>Leaked passwords and keys, full source code, and a map of the system that makes every other attack easier.</p></div>
+        </div>
+      </aside>
+      <section class="section">
+        <h2 id="how-the-attack-happens">How the Attack Happens</h2>
+        <ol class="flow">
+          <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Asks for well-known hidden files and sends broken input.</span></li>
+          <li class="flow-step who-app"><span class="flow-who">2. Website</span><span class="flow-what">Serves a config file, a backup or a detailed error.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">3. Attacker</span><span class="flow-what">Reads keys, paths, versions or source code.</span></li>
+          <li class="flow-step who-safe"><span class="flow-who">4. Result</span><span class="flow-what">Uses them to log in or to plan the next attack.</span></li>
+        </ol>
+      </section>
+      <div class="quick-ref">
+        <div class="quick-ref-title"><svg class="icon"><use href="#icon-key"></use></svg> Remember These 4 Things</div>
+        <ul><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Prove it with the smallest piece: file names, variable names or the first line. Never copy real secrets into a report.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>A version number in a header is low severity. A readable <code>.env</code> or <code>.git</code> folder is often critical.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Some debug pages are worse than leaks: a Werkzeug debugger console can run code.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Check errors at every layer: the app, the framework, the proxy and the CDN.</span></li></ul>
+      </div>
+      <section class="section">
+        <h2 id="explanation">Explanation</h2>
+        <p>Information disclosure is a family of small mistakes with large effects:</p>
+        <ul>
+          <li><strong>Exposed files</strong>: <code>.env</code> files, <code>.git</code> and <code>.svn</code> folders, editor backups, archives and source maps left in the web root.</li>
+          <li><strong>Debug and admin endpoints</strong>: <code>phpinfo()</code> pages, Spring Boot Actuator, Django or Laravel debug pages, Apache <code>server-status</code>.</li>
+          <li><strong>Verbose errors</strong>: stack traces, SQL errors, file paths and internal host names shown to users.</li>
+          <li><strong>Directory listings</strong>: "Index of /" pages that show every file in a folder.</li>
+          <li><strong>Metadata</strong>: HTML comments, version headers and document properties.</li>
+        </ul>
+        <p>Scanners are good at requesting known paths, so this is one area where they help. A person still has to decide what is actually sensitive, and prove it without spreading the secret further.</p>
+      </section>
+        <div class="callout danger">
+          <svg class="icon"><use href="#icon-danger"></use></svg>
+          <div class="callout-body"><span class="callout-title">Handle any secret you find with care</span><p>If you find a live key or password, stop. Do not use it to log in or call an API unless the program clearly allows it. Note where it was, show only a masked version, and report quickly so it can be rotated.</p></div>
+        </div>
+      <section class="section">
+        <h2 id="how-it-works">How It Works</h2>
+        <ul>
+          <li><strong>Deploying the whole project folder</strong>, including <code>.git</code>, <code>.env</code> and build leftovers, instead of only the build output.</li>
+          <li><strong>Backups left in place</strong> by editors and admins: <code>config.php~</code>, <code>index.php.bak</code>, <code>site.zip</code>.</li>
+          <li><strong>Debug mode on in production</strong>, so the framework shows its developer error pages to everyone.</li>
+          <li><strong>Error handlers that print exceptions</strong> straight into the reply, often only in the JSON API while the web pages look clean.</li>
+          <li><strong>Directory listing switched on</strong> in the web server.</li>
+          <li><strong>Source maps published</strong> with production JavaScript, exposing the original code and its comments.</li>
+        </ul>
+      </section>
+      <section class="section">
+        <h2 id="checklist-information-disclosure">Step-by-Step: Information Disclosure Checklist</h2>
+        <p>Eight checks, cheapest first. Use a short wordlist and a low request rate: you are looking for a handful of well-known files, not brute-forcing the site.</p>
+        <table class="detect-table">
+          <thead><tr><th>Mapping</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td>Checklist</td><td><code>DISC</code> on page <code>information-disclosure</code>; checks <code>DISC-01</code> to <code>DISC-08</code></td></tr>
+            <tr><td>WSTG</td><td><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/04-Review_Old_Backup_and_Unreferenced_Files_for_Sensitive_Information" target="_blank" rel="noopener">WSTG-v42-CONF-04 Review Old Backup and Unreferenced Files for Sensitive Information</a> (WSTG-CONF-03 in latest)<br><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/05-Enumerate_Infrastructure_and_Application_Admin_Interfaces" target="_blank" rel="noopener">WSTG-v42-CONF-05 Enumerate Infrastructure and Application Admin Interfaces</a> (WSTG-CONF-04 in latest)<br><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/08-Testing_for_Error_Handling/01-Testing_For_Improper_Error_Handling" target="_blank" rel="noopener">WSTG-v42-ERRH-01 Testing for Improper Error Handling</a> (same ID in latest)<br><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/08-Testing_for_Error_Handling/02-Testing_for_Stack_Traces" target="_blank" rel="noopener">WSTG-v42-ERRH-02 Testing for Stack Traces</a> (merged into WSTG-ERRH-01 in latest)<br><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/01-Information_Gathering/05-Review_Webpage_Content_for_Information_Leakage" target="_blank" rel="noopener">WSTG-v42-INFO-05 Review Webpage Content for Information Leakage</a> (same ID in latest)</td></tr>
+            <tr><td>API Top 10</td><td><a href="https://api-security.owasp.org/editions/2023/en/0xa8-security-misconfiguration/" target="_blank" rel="noopener">API8:2023 Security Misconfiguration</a> (stack traces in errors, unneeded features left on)</td></tr>
+            <tr><td>Top 10</td><td><a href="https://top10.owasp.org/2025/A01_2025-Broken_Access_Control/" target="_blank" rel="noopener">A01:2025 Broken Access Control</a> (CWE-200, CWE-538, CWE-548)<br><a href="https://top10.owasp.org/2025/A10_2025-Mishandling_of_Exceptional_Conditions/" target="_blank" rel="noopener">A10:2025 Mishandling of Exceptional Conditions</a> (CWE-209)<br><a href="https://top10.owasp.org/2025/A02_2025-Security_Misconfiguration/" target="_blank" rel="noopener">A02:2025 Security Misconfiguration</a> (CWE-489)</td></tr>
+            <tr><td>CWE</td><td>CWE-200 Exposure of Sensitive Information to an Unauthorized Actor; CWE-209 Generation of Error Message Containing Sensitive Information; CWE-527 Exposure of Version-Control Repository to an Unauthorized Control Sphere; CWE-530 Exposure of Backup File to an Unauthorized Control Sphere; CWE-538 Insertion of Sensitive Information into Externally-Accessible File or Directory; CWE-548 Exposure of Information Through Directory Listing; CWE-489 Active Debug Code</td></tr>
+            <tr><td>Last reviewed</td><td>2026-11-30</td></tr>
+          </tbody>
+        </table>
+        <h3 id="disc-before">Before you start</h3>
+        <ul>
+          <li>Written permission for this target, with these tests in scope, and an agreed request rate.</li>
+          <li>The short wordlist under Example Payloads, ffuf or Burp Intruder, and curl.</li>
+          <li>User A, for error pages that only appear when logged in.</li>
+          <li>A baseline: the status code and size of a path that surely does not exist, such as <code>/no-such-file-82731</code>. Many sites answer <code>200</code> with a generic page for everything.</li>
+        </ul>
+        <h3 id="disc-checks">Checks, cheapest first</h3>
+        <ol class="workflow-steps">
+          <li class="workflow-step" id="disc-01">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">DISC-01</span>Environment and config files</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Request <code>/.env</code>, <code>/.env.production</code>, <code>/config.json</code>, <code>/appsettings.json</code> and <code>/wp-config.php.bak</code> on each host.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a file comes back with real settings. In the report, show only the variable <em>names</em> (for example <code>DB_PASSWORD=</code>), never the values.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>you get <code>404</code> or <code>403</code>, or the same generic page as your baseline path.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="disc-02">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">DISC-02</span>Version-control folders</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Request <code>/.git/HEAD</code> and <code>/.git/config</code>, then <code>/.svn/wc.db</code> and <code>/.hg/requires</code>.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span><code>/.git/HEAD</code> returns a line like <code>ref: refs/heads/main</code>. The full source history can usually be rebuilt from there; do that only if the program allows it.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the folders are refused, and the baseline shows these are real refusals, not a catch-all page.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="disc-03">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">DISC-03</span>Backups and archives</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>For pages you know exist, try copies: <code>index.php.bak</code>, <code>index.php~</code>, <code>index.php.old</code>, <code>.index.php.swp</code>. Try site-wide archives like <code>/backup.zip</code> and <code>/&lt;TARGET_HOST&gt;.tar.gz</code>.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>source code or a database dump downloads. Check only its size and first bytes.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>no copies exist, or the server runs them as normal pages instead of serving the source.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="disc-04">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">DISC-04</span>Debug and admin endpoints</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Try <code>/phpinfo.php</code>, <code>/server-status</code>, <code>/actuator</code>, <code>/actuator/env</code>, <code>/actuator/heapdump</code>, <code>/debug</code>, <code>/console</code>, <code>/_profiler</code> and <code>/telescope</code>.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a page shows configuration, environment values, memory dumps or a code console. A Werkzeug debugger console or a heap dump is critical.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the endpoint needs an admin login, or shows only health status such as <code>{"status":"UP"}</code>.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="disc-05">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">DISC-05</span>Stack traces and verbose errors</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Break inputs on purpose: a quote in a parameter, an array where a string is expected (<code>id[]=1</code>), wrong JSON types, a huge number, an unknown HTTP method.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the reply shows a stack trace, file paths, SQL text, framework or library versions, or internal host names.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>a generic error with a reference ID and no internal details.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="disc-06">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">DISC-06</span>Directory listing</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Request folders without a file name: <code>/uploads/</code>, <code>/images/</code>, <code>/static/</code>, <code>/backup/</code>, <code>/logs/</code>.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>an "Index of /" page lists files, and some of them are not meant to be public.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>listing is off, or the folder holds only public files the site already links to (report that as low).</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="disc-07">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">DISC-07</span>Source maps and client code</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>For each JavaScript file, request the same URL with <code>.map</code> added. Read the code for comments, internal URLs and keys.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>live secrets (private API keys, internal credentials) or hidden admin routes appear in client code or source maps.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>only keys meant for browsers appear, such as a Stripe publishable key or a Firebase web config, and the readable source holds nothing sensitive.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="disc-08">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">DISC-08</span>Comments, headers and metadata</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Read HTML comments, the <code>Server</code> and <code>X-Powered-By</code> headers, <code>robots.txt</code>, <code>/.well-known/</code>, and the metadata of public documents.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>comments or files reveal credentials, internal hosts or hidden paths that lead somewhere sensitive.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>only a product name or version. That is informational, unless that version has a known flaw you can actually show.</p>
+            </div>
+          </li>
+        </ol>
+        <h3 id="disc-evidence">Evidence to capture</h3>
+        <ul>
+          <li>The exact URL, the status code and size, and an excerpt with every secret masked.</li>
+          <li>The baseline: the reply for a path that does not exist, to show the finding is not a catch-all page.</li>
+          <li>For <code>.git</code>: the <code>HEAD</code> and <code>config</code> replies only, unless the program allowed a full rebuild.</li>
+          <li>The names of the secrets exposed, so the client knows what to rotate.</li>
+        </ul>
+        <h3 id="disc-fix">For developers</h3>
+        <p><strong>Principle:</strong> Deploy only build output, block hidden and backup files at the web server, turn debug off in production, and show users generic errors while logging the details.</p>
+        <div class="code-block">
+          <div class="code-block-header"><span>nginx — block hidden files, backups and listings</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>autoindex off;                                   # no directory listings
+
+# Hidden files and folders (.git, .env, .svn), but keep /.well-known/ working
+location ~ /\.(?!well-known/) { return 404; }
+
+# Editor copies and backups (adjust the list to what your site really serves)
+location ~* \.(bak|old|orig|swp|save|tmp|sql)$ { return 404; }
+location ~ ~$ { return 404; }</code></pre>
+        </div>
+        <p>OWASP guidance: <a href="https://cheatsheetseries.owasp.org/cheatsheets/Error_Handling_Cheat_Sheet.html" target="_blank" rel="noopener">Error Handling Cheat Sheet</a> and <a href="https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html" target="_blank" rel="noopener">Secrets Management Cheat Sheet</a>. More fixes are listed under Remediation Guidance below.</p>
+        <p class="related-checklists"><strong>Related checklists:</strong> <a href="../cicd/exposed-secrets.html">Exposed secrets &amp; credential leakage</a> &middot; <a href="security-headers.html#checklist-security-headers">Security headers (Server and X-Powered-By)</a> &middot; <a href="../cloud/subdomain-takeover.html#checklist-subdomain-takeover">Subdomain takeover</a></p>
+      </section>
+      <section class="section">
+        <h2 id="example-payloads">Example Payloads</h2>
+        <div class="code-block">
+          <div class="code-block-header"><span>sensitive-paths.txt — a short, polite wordlist</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>.env
+.env.production
+.git/HEAD
+.git/config
+.svn/wc.db
+.DS_Store
+config.json
+appsettings.json
+backup.zip
+phpinfo.php
+server-status
+actuator
+actuator/env
+actuator/heapdump
+debug
+console
+_profiler
+telescope</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>ffuf — slow sweep, hiding the catch-all page size</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code># Size of the reply for a path that does not exist (your baseline)
+curl -s -o /dev/null -w '%{http_code} %{size_download}\n' &lt;TARGET_URL&gt;/no-such-file-82731
+
+ffuf -w sensitive-paths.txt -u &lt;TARGET_URL&gt;/FUZZ -mc 200,206,301,302,401,403 \
+  -fs &lt;BASELINE_SIZE&gt; -rate 5</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Safe proof for .git and .env</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>curl -s &lt;TARGET_URL&gt;/.git/HEAD          # expect: ref: refs/heads/main
+curl -s &lt;TARGET_URL&gt;/.env | cut -d= -f1 # prints variable NAMES only, never values</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Trigger verbose errors</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>curl -s '&lt;TARGET_URL&gt;/api/items?id[]=1'
+curl -s -X POST &lt;TARGET_URL&gt;/api/items -H 'Content-Type: application/json' -d '{"id": {"a": 1}}'
+curl -s -X FOO &lt;TARGET_URL&gt;/
+curl -s -o /dev/null -w '%{http_code}\n' &lt;TARGET_URL&gt;/static/js/&lt;BUNDLE_NAME&gt;.js.map</code></pre>
+        </div>
+      </section>
+      <section class="section">
+        <h2 id="burp-suite-walkthrough-an-exposed-git-folder">Burp Suite Walkthrough: An Exposed .git Folder</h2>
+        <p>Two small requests prove it. Nothing else is downloaded.</p>
+        <div class="burp-walkthrough">
+          <div>
+            <div class="burp-panel-header is-response"><svg class="icon"><use href="#icon-response"></use></svg> Request #1 — /.git/HEAD</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request / response</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>GET /.git/HEAD HTTP/1.1
+Host: shop.example.com
+
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 21
+
+ref: refs/heads/main</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">200 with ref: refs/heads/main</span><span class="bwhat">This is a real Git file, not a catch-all page. Your baseline path returned <code>404</code>, so the server is serving the repository folder.</span></li>
+              <li><span class="bkey">Content-Type: text/plain</span><span class="bwhat">The web server treats it as an ordinary file. Every other file under <code>/.git/</code> is probably readable too.</span></li>
+            </ul>
+          </div>
+          <div>
+            <div class="burp-panel-header is-response"><svg class="icon"><use href="#icon-response"></use></svg> Request #2 — /.git/config</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request / response</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>GET /.git/config HTTP/1.1
+Host: shop.example.com
+
+HTTP/1.1 200 OK
+Content-Type: text/plain
+
+[core]
+	repositoryformatversion = 0
+[remote "origin"]
+	url = https://github.com/example-org/shop-backend.git</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">remote url</span><span class="bwhat">Shows the private repository's name. From this folder, tools can rebuild the source and its whole history, including any secret ever committed.</span></li>
+              <li><span class="bkey">where to stop</span><span class="bwhat">These two replies are enough proof. Rebuild the source only if the program clearly allows it, and never use secrets you find.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+      <section class="section">
+        <h2 id="different-on-different-tech-stacks">Different On Different Tech Stacks</h2>
+        <div class="stack-grid">
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> PHP and Laravel</div>
+            <p>Set <code>display_errors = Off</code> and <code>log_errors = On</code> in production. Laravel's <code>APP_DEBUG=true</code> shows a detailed error page. Old <code>phpinfo.php</code> test files are a classic leftover.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Python (Django and Flask)</div>
+            <p>Django's <code>DEBUG = True</code> shows settings and the full URL list on error pages. Flask run with <code>debug=True</code> enables the Werkzeug debugger, a code console protected only by a PIN.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Java / Spring Boot</div>
+            <p>Actuator exposes only the health endpoint over HTTP by default. Leaks happen when teams widen it with <code>management.endpoints.web.exposure.include=*</code>, which opens <code>/actuator/env</code> and <code>/actuator/heapdump</code>.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Node.js / Express</div>
+            <p>Express's default error handler includes the stack trace unless <code>NODE_ENV</code> is <code>production</code>. Many apps also send <code>err.message</code> or <code>err.stack</code> in their own JSON errors.</p>
+          </div>
+        </div>
+      </section>
+      <section class="section">
+        <h2 id="detection-tips">Detection Tips</h2>
+        <table class="detect-table">
+          <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
+          <tbody>
+            <tr><td>Known paths</td><td>The short wordlist with a low rate, compared against your baseline size.</td></tr>
+            <tr><td>Error probing</td><td>Wrong types, arrays, quotes and unknown methods on every input you find.</td></tr>
+            <tr><td>Client code</td><td>Source maps, comments and keys in JavaScript bundles.</td></tr>
+            <tr><td>Every host</td><td>Repeat on each subdomain and API host: staging and old hosts leak most.</td></tr>
+            <tr><td>Automated</td><td>Nuclei's exposure templates and similar tools find known files well. You still judge sensitivity and mask secrets.</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section class="section">
+        <h2 id="defenses-that-fail">Defenses That Fail</h2>
+        <ul>
+          <li><strong>Hiding paths in <code>robots.txt</code></strong>: it advertises them to everyone.</li>
+          <li><strong>Renaming admin or debug paths</strong> instead of protecting them.</li>
+          <li><strong>A catch-all page that answers <code>200</code></strong>: it confuses scanners, not people.</li>
+          <li><strong>Deleting the file but not the cached copy</strong> in a CDN, or leaving it in older deploy folders.</li>
+          <li><strong>Clean error pages on the website but stack traces in the JSON API.</strong></li>
+          <li><strong>Removing <code>.git</code> from the server</strong> while the leaked secrets stay valid. Rotate them; see the <a href="../cicd/exposed-secrets.html">exposed secrets page</a>.</li>
+        </ul>
+      </section>
+      <section class="section">
+        <h2 id="remediation-guidance">Remediation Guidance</h2>
+        <ul>
+          <li>Deploy only build output. Keep <code>.git</code>, <code>.env</code>, tests and backups out of the web root.</li>
+          <li>Block hidden files and backup patterns at the web server or CDN, and turn directory listing off.</li>
+          <li>Turn debug modes off in production and check it in your deploy pipeline.</li>
+          <li>Return generic errors with a reference ID. Log the details on the server.</li>
+          <li>Protect admin and diagnostic endpoints with authentication and network rules, or turn them off.</li>
+          <li>Do not publish source maps for production code unless you accept that the source is public.</li>
+          <li>Rotate every secret that was ever exposed, then remove it from history.</li>
+        </ul>
+      </section>
+      <section class="section">
+        <h2 id="reference-links">Reference Links</h2>
+        <ul class="ref-list">
+          <li><a href="https://cheatsheetseries.owasp.org/cheatsheets/Error_Handling_Cheat_Sheet.html" target="_blank" rel="noopener">OWASP — Error Handling Cheat Sheet</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://portswigger.net/web-security/information-disclosure" target="_blank" rel="noopener">PortSwigger — Information disclosure vulnerabilities</a><span class="ref-source">PortSwigger</span></li>
+          <li><a href="https://docs.spring.io/spring-boot/reference/actuator/endpoints.html" target="_blank" rel="noopener">Spring Boot — Actuator endpoints (exposure defaults)</a><span class="ref-source">Spring</span></li>
+          <li><a href="https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/" target="_blank" rel="noopener">Django — Deployment checklist</a><span class="ref-source">Django</span></li>
+        </ul>
+      </section>
+      <section class="related-pages">
+        <h2 id="related-pages"><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="../cicd/exposed-secrets.html"><span>Exposed Secrets &amp; Credential Leakage</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../guide/tech-stack-fingerprinting.html"><span>Spotting the Tech Stack</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="security-headers.html"><span>Security Headers &amp; Clickjacking</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../cloud/subdomain-takeover.html"><span>Subdomain Takeover &amp; Broken-Link Hijacking</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+      </section>
+
+      <div class="mark-understood" data-page-id="information-disclosure">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I've read this and understand how to test for information disclosure.</label>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>

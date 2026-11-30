@@ -2054,3 +2054,47 @@ html::-webkit-scrollbar, body::-webkit-scrollbar, *::-webkit-scrollbar {
 .detect-table { table-layout: fixed; width: 100%; }
 .code-block pre { max-width: 100%; overflow-x: auto; }
 .detect-table th:first-child { width: 32%; }
+
+/* =========================================================================
+   Manual-test checklists: stable check IDs (deep-linkable as #jwt-01 etc.),
+   and the "Do / Confirmed when / Not a bug when" lines inside each check.
+   ========================================================================= */
+.check-id {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--accent);
+  background: var(--accent-soft);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 1px 6px;
+  margin-right: 8px;
+  vertical-align: 2px;
+}
+.check-line { font-size: var(--fs-sm); }
+.check-label {
+  display: inline-block;
+  margin-right: 6px;
+  font-size: var(--fs-xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.check-label.is-do  { color: var(--text-dim); }
+.check-label.is-yes { color: var(--danger); }
+.check-label.is-no  { color: var(--success); }
+.workflow-step[id], .content h2[id], .content h3[id] { scroll-margin-top: var(--space-4); }
+.workflow-step:target .step-body {
+  background: var(--accent-soft);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 0 0 6px var(--accent-soft);
+}
+.related-checklists { font-size: var(--fs-sm); color: var(--text-dim); }
+
+/* Stable page ID (matches js/data.js id), shown in the meta line. */
+.page-meta .page-id code {
+  font-size: var(--fs-xs);
+  color: var(--text-dim);
+}

@@ -19,7 +19,8 @@
       <h1>Price Manipulation &amp; Cart Tampering <span class="status-badge full">FULL</span></h1>
       <p class="page-meta">
         <span class="category-chip">Business Logic Flaws</span>
-        Last updated: 2026-10-02
+        Last updated: 2026-11-30
+        <span class="page-id">Page ID: <code>price-manipulation</code></span>
         <span class="meta-badges"><span class="badge sev-medium"><svg class="icon"><use href="#icon-warning"></use></svg><span class="badge-label">Severity:</span> Medium</span><span class="badge diff-beginner"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Beginner</span></span>
       </p>
       <aside class="simple-box">
@@ -33,7 +34,7 @@
       </aside>
 
       <section class="section">
-        <h2>How the Attack Happens</h2>
+        <h2 id="how-the-attack-happens">How the Attack Happens</h2>
         <ol class="flow">
           <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Adds an item and catches the checkout request.</span></li>
           <li class="flow-step who-attacker"><span class="flow-who">2. Attacker</span><span class="flow-what">Edits the price or quantity inside it.</span></li>
@@ -49,7 +50,7 @@
 
 
       <section class="section">
-        <h2>Explanation</h2>
+        <h2 id="explanation">Explanation</h2>
         <p>
           This bug happens when a site trusts a value sent by the shopper's browser.
           That could be a price, a quantity, a currency, or a discount code.
@@ -70,7 +71,7 @@
 
 
       <section class="section">
-        <h2>How It Works</h2>
+        <h2 id="how-it-works">How It Works</h2>
         <ul>
           <li><strong>Negative quantity</strong> — a cart line item accepts a negative number. This can flip the total, and sometimes push it below zero. That can trigger a refund instead of a charge.</li>
           <li><strong>Currency confusion</strong> — the site accepts a <code>currency</code> field without checking it matches what's shown on screen. The same number can be worth far less in another currency. Some currencies also use no decimal places at all, which can confuse a simple converter.</li>
@@ -81,7 +82,7 @@
       </section>
 
       <section class="section">
-        <h2>Step-by-Step: How To Test For It</h2>
+        <h2 id="step-by-step-how-to-test-for-it">Step-by-Step: How To Test For It</h2>
         <ol class="workflow-steps">
           <li class="workflow-step">
             <span class="step-num"></span>
@@ -122,7 +123,7 @@
       </section>
 
       <section class="section">
-        <h2>Example Payloads</h2>
+        <h2 id="example-payloads">Example Payloads</h2>
         <p>Adapt the field names to the real site. Only test a target you have permission to test.</p>
 
         <div class="code-block">
@@ -163,7 +164,7 @@ Cookie: &lt;SESSION_COOKIE&gt;
       </section>
 
       <section class="section">
-        <h2>Burp Suite Walkthrough: Tampering With A Client-Supplied Price</h2>
+        <h2 id="burp-suite-walkthrough-tampering-with-a-client-supplied-price">Burp Suite Walkthrough: Tampering With A Client-Supplied Price</h2>
         <p>Below, a checkout accepts whatever price the browser sends, instead of looking up the real price itself.</p>
         <div class="burp-walkthrough">
           <div>
@@ -201,7 +202,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>Different On Different Tech Stacks</h2>
+        <h2 id="different-on-different-tech-stacks">Different On Different Tech Stacks</h2>
         <div class="stack-grid">
           <div class="stack-card">
             <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> WordPress / WooCommerce</div>
@@ -219,7 +220,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>Detection Tips</h2>
+        <h2 id="detection-tips">Detection Tips</h2>
         <table class="detect-table">
           <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
           <tbody>
@@ -232,7 +233,7 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>Common WAF/Filter Bypasses</h2>
+        <h2 id="common-waf-filter-bypasses">Common WAF/Filter Bypasses</h2>
         <ul>
           <li><strong>Client-side-only validation</strong> — a field limit set only in the browser, like <code>&lt;input min="1"&gt;</code>, does nothing once you replay the request with a tool like Burp Repeater or curl.</li>
           <li><strong>Inconsistent validation across endpoints</strong> — "add to cart" checks the price strictly, but a separate "update cart line" endpoint skips the same check. That gives you a second way in.</li>
@@ -247,7 +248,7 @@ Content-Type: application/json
 
 
       <section class="section">
-        <h2>Remediation Guidance</h2>
+        <h2 id="remediation-guidance">Remediation Guidance</h2>
         <ul>
           <li>Always work out the price, tax, and total yourself on the server, at the final confirmation step. Never trust a price or currency the browser sends.</li>
           <li>Block zero or negative quantities on the server. Check the currency against what the product is actually sold in.</li>
@@ -258,16 +259,16 @@ Content-Type: application/json
       </section>
 
       <section class="section">
-        <h2>Reference Links</h2>
+        <h2 id="reference-links">Reference Links</h2>
         <ul class="ref-list">
-          <li><a href="https://owasp.org/www-project-web-security-testing-guide/latest/4-Web_Application_Security_Testing/11-Business_Logic_Testing/" target="_blank" rel="noopener">OWASP WSTG — Business Logic Testing</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/10-Business_Logic_Testing/" target="_blank" rel="noopener">OWASP WSTG v4.2 — Business Logic Testing</a><span class="ref-source">OWASP</span></li>
           <li><a href="https://portswigger.net/web-security/logic-flaws" target="_blank" rel="noopener">PortSwigger — Business Logic Vulnerabilities</a><span class="ref-source">PortSwigger</span></li>
           <li><a href="https://cwe.mitre.org/data/definitions/841.html" target="_blank" rel="noopener">CWE-841 — Improper Enforcement of Behavioral Workflow</a><span class="ref-source">MITRE CWE</span></li>
         </ul>
       </section>
       <section class="related-pages">
-        <h2><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
-        <div class="related-grid"><a class="related-card" href="race-condition-exploits.html"><span>Race Condition Exploits</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../web/idor.html"><span>Insecure Direct Object Reference (IDOR)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../api/rest-api-flaws.html"><span>REST API Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+        <h2 id="related-pages"><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="race-condition-exploits.html"><span>Race Condition Exploits</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../web/idor.html"><span>Insecure Direct Object Reference (IDOR)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../api/rest-api-flaws.html"><span>REST API Flaws</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="business-constraints.html"><span>Business Constraint Bypass &amp; Date Manipulation</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
       </section>
 
       <div class="mark-understood" data-page-id="price-manipulation">

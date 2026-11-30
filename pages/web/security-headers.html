@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>Security Headers &amp; Clickjacking — VAPT_Notes</title>
+<meta name="description" content="How to test HTTP security headers and clickjacking: framing rules, CSP, HSTS, nosniff, Referrer-Policy and Permissions-Policy, with fixes and safe proof." />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content">
+      <h1>Security Headers &amp; Clickjacking <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">Web App Vulns</span>
+        Last updated: 2026-11-30
+        <span class="page-id">Page ID: <code>security-headers</code></span>
+        <span class="meta-badges"><span class="badge sev-medium"><svg class="icon"><use href="#icon-warning"></use></svg><span class="badge-label">Severity:</span> Medium</span><span class="badge diff-beginner"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Beginner</span></span>
+      </p>
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">Security headers are short instructions a website sends to your browser, such as "never show me inside another site" or "only use HTTPS". When they are missing, the browser's built-in protections stay switched off.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Think of it like...</span><p>A shop that bought good locks but left them in the box. The protection exists; nobody turned it on.</p></div>
+          <div class="simple-card example"><span class="simple-label">Real-life example</span><p>A bank's "delete account" page has no framing rule. An attacker shows it invisibly under a fake "Claim your prize" button. The visitor clicks, and confirms the deletion.</p></div>
+          <div class="simple-card impact"><span class="simple-label">What can go wrong</span><p>Clickjacking, easier XSS, HTTPS downgrades on public Wi-Fi, and private URLs leaking to other sites.</p></div>
+        </div>
+      </aside>
+      <section class="section">
+        <h2 id="how-the-attack-happens">How the Attack Happens</h2>
+        <ol class="flow">
+          <li class="flow-step who-attacker"><span class="flow-who">1. Attacker</span><span class="flow-what">Finds a sensitive page with no framing rule.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">2. Attacker</span><span class="flow-what">Shows it in an invisible frame under a decoy button on their own site.</span></li>
+          <li class="flow-step who-app"><span class="flow-who">3. Browser</span><span class="flow-what">Draws the framed page, because nothing forbids it.</span></li>
+          <li class="flow-step who-safe"><span class="flow-who">4. Result</span><span class="flow-what">The victim's click lands on the real page's button.</span></li>
+        </ol>
+      </section>
+      <div class="quick-ref">
+        <div class="quick-ref-title"><svg class="icon"><use href="#icon-key"></use></svg> Remember These 4 Things</div>
+        <ul><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Most missing headers are low severity on their own. Report the ones where you can show a real effect.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Clickjacking needs a page where one or two clicks do something that matters, and the victim must be logged in inside the frame.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span><code>frame-ancestors</code> in CSP replaces <code>X-Frame-Options</code>, and it does not work from a <code>&lt;meta&gt;</code> tag.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Check every response type: pages, error pages, redirects, the API and uploaded files.</span></li></ul>
+      </div>
+      <section class="section">
+        <h2 id="explanation">Explanation</h2>
+        <p>Browsers ship with protections that a site has to switch on with response headers. The common ones:</p>
+        <ul>
+          <li><strong>Strict-Transport-Security (HSTS)</strong>: "only talk to me over HTTPS". After the first visit, the browser refuses plain HTTP for this site.</li>
+          <li><strong>Content-Security-Policy (CSP)</strong>: which scripts, styles and frames may load. A strong CSP makes XSS much harder to exploit. Its <code>frame-ancestors</code> directive says which sites may frame the page.</li>
+          <li><strong>X-Frame-Options</strong>: the older way to block framing, with <code>DENY</code> or <code>SAMEORIGIN</code>.</li>
+          <li><strong>X-Content-Type-Options: nosniff</strong>: "do not guess file types". It stops an uploaded "image" from being run as a script.</li>
+          <li><strong>Referrer-Policy</strong>: how much of the current URL is sent to other sites when a user follows a link or a resource loads.</li>
+          <li><strong>Permissions-Policy</strong>: which browser features (camera, microphone, location) the page and its frames may use.</li>
+        </ul>
+        <p><strong>Clickjacking</strong> is the real attack in this group. The attacker frames your page invisibly and puts a decoy over a real button. A scanner can report that a header is missing; only a person can tell whether a framed page lets one click do something that matters.</p>
+      </section>
+        <div class="callout tip">
+          <svg class="icon"><use href="#icon-tip"></use></svg>
+          <div class="callout-body"><span class="callout-title">Start with the Header Analyzer</span><p>Paste a response from Burp into this site's <a href="../../header-analyzer.html">Header Analyzer</a>. It lists missing and weak headers and the right values, entirely in your browser. Then use the checklist below to decide which findings are real.</p></div>
+        </div>
+      <section class="section">
+        <h2 id="how-it-works">How It Works</h2>
+        <ul>
+          <li><strong>No framing rule</strong>: with neither <code>frame-ancestors</code> nor <code>X-Frame-Options</code>, any site can frame the page.</li>
+          <li><strong>Weak CSP</strong>: <code>'unsafe-inline'</code>, wildcard sources, or a missing <code>object-src</code> or <code>base-uri</code> leave XSS exploitable even with a policy in place.</li>
+          <li><strong>Missing or short HSTS</strong>: the first plain-HTTP request can be intercepted and kept on HTTP on a hostile network. The browser preload list closes even that first-visit gap.</li>
+          <li><strong>Missing nosniff</strong>: browsers may treat a text or image response as script or HTML.</li>
+          <li><strong>Loose referrer policy</strong>: a URL that carries a reset token or session ID leaks to third-party sites through the <code>Referer</code> header. Modern browsers already default to <code>strict-origin-when-cross-origin</code>, so a <em>missing</em> policy is rarely a finding; a weak one such as <code>unsafe-url</code> is.</li>
+          <li><strong>Headers on some responses only</strong>: set by the app, but not on the CDN's error pages, static files or the API.</li>
+        </ul>
+      </section>
+      <section class="section">
+        <h2 id="checklist-security-headers">Step-by-Step: Security Headers &amp; Clickjacking Checklist</h2>
+        <p>Eight checks, cheapest first. HDR-01 collects the headers. HDR-02 to HDR-04 cover clickjacking, the one header problem that is a real attack on its own. The rest decide which missing headers are worth reporting.</p>
+        <table class="detect-table">
+          <thead><tr><th>Mapping</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td>Checklist</td><td><code>HDR</code> on page <code>security-headers</code>; checks <code>HDR-01</code> to <code>HDR-08</code></td></tr>
+            <tr><td>WSTG</td><td><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/07-Test_HTTP_Strict_Transport_Security" target="_blank" rel="noopener">WSTG-v42-CONF-07 Test HTTP Strict Transport Security</a> (WSTG-CONF-06 in latest)<br><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/11-Client-side_Testing/09-Testing_for_Clickjacking" target="_blank" rel="noopener">WSTG-v42-CLNT-09 Testing for Clickjacking</a> (WSTG-CLNT-08 in latest)<br><a href="https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/10-Content_Security_Policy" target="_blank" rel="noopener">WSTG-CONF-10 Content Security Policy</a> (latest draft only, not in v4.2)<br><a href="https://wstg.owasp.org/latest/06-Configuration_and_Deployment_Management/12-Additional_Browser_Security_Controls" target="_blank" rel="noopener">WSTG-CONF-12 Additional Browser Security Controls</a> (latest draft only, not in v4.2)</td></tr>
+            <tr><td>API Top 10</td><td><a href="https://api-security.owasp.org/editions/2023/en/0xa8-security-misconfiguration/" target="_blank" rel="noopener">API8:2023 Security Misconfiguration</a></td></tr>
+            <tr><td>Top 10</td><td><a href="https://top10.owasp.org/2025/A02_2025-Security_Misconfiguration/" target="_blank" rel="noopener">A02:2025 Security Misconfiguration</a> (it lists missing security headers; CWE-693 and CWE-1021 are mapped to <a href="https://top10.owasp.org/2025/A06_2025-Insecure_Design/" target="_blank" rel="noopener">A06:2025 Insecure Design</a>)</td></tr>
+            <tr><td>CWE</td><td>CWE-693 Protection Mechanism Failure; CWE-1021 Improper Restriction of Rendered UI Layers or Frames</td></tr>
+            <tr><td>Last reviewed</td><td>2026-11-30</td></tr>
+          </tbody>
+        </table>
+        <h3 id="hdr-before">Before you start</h3>
+        <ul>
+          <li>Written permission for this target, with these tests in scope.</li>
+          <li>User A, logged in. Test framing in Chrome, Firefox and Safari: they treat cookies in cross-site frames differently.</li>
+          <li>A list of response types: a normal page, a logged-in page, a 404, a redirect, an API response, an uploaded file.</li>
+          <li>curl, Burp, this site's <a href="../../header-analyzer.html">Header Analyzer</a>, and Google's CSP Evaluator.</li>
+        </ul>
+        <h3 id="hdr-checks">Checks, cheapest first</h3>
+        <ol class="workflow-steps">
+          <li class="workflow-step" id="hdr-01">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">HDR-01</span>Collect the headers</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Fetch each response type with <code>curl -sI</code>, or with <code>curl -s -D - -o /dev/null</code> for pages that only answer GET. Paste the results into the Header Analyzer.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a security header is missing or weak on a response where it matters, such as a logged-in page or a page with a token in its URL.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>it is missing only where it has no effect, such as <code>X-Frame-Options</code> on a JSON API response or an image.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="hdr-02">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">HDR-02</span>Framing rule on sensitive pages</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>On pages where one click does something (confirm, delete, transfer, grant access), look for <code>Content-Security-Policy: frame-ancestors</code> or <code>X-Frame-Options</code>.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>neither is present, or the page uses <code>frame-ancestors *</code>, or an <code>X-Frame-Options</code> value modern browsers ignore, such as <code>ALLOW-FROM</code>.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span><code>frame-ancestors 'none'</code> or <code>'self'</code>, or <code>X-Frame-Options: DENY</code> or <code>SAMEORIGIN</code>. A rule set only in a <code>&lt;meta&gt;</code> tag does not count: browsers ignore <code>frame-ancestors</code> there.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="hdr-03">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">HDR-03</span>Frame it from another origin</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Save the clickjacking PoC under Example Payloads as a local file, or host it on a different origin. Open it in the browser where User A is logged in.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the real page shows inside the frame, logged in as User A.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the frame is blank or refused, or shows the logged-out page. Cookies with <code>SameSite=Lax</code> or <code>Strict</code> (and Chromium's default for cookies without <code>SameSite</code>) are not sent to a cross-site frame. Safari blocks third-party cookies and Firefox partitions them, so framed pages are often logged out there.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="hdr-04">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">HDR-04</span>Show a click that matters</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Make the frame half transparent (<code>opacity: 0.5</code>), line a decoy button up with the real one, and click it as User A.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>one or two clicks perform a real action as User A. Check the result in User A's account.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the action needs typing, a CAPTCHA, a password prompt or a fresh login, or the framed page has nothing worth clicking.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="hdr-05">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">HDR-05</span>CSP strength</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Paste the policy into Google's CSP Evaluator. Look for <code>'unsafe-inline'</code> or <code>'unsafe-eval'</code> in <code>script-src</code>, wildcard or very broad sources, and a missing <code>object-src</code> or <code>base-uri</code>. Note whether it is only <code>Content-Security-Policy-Report-Only</code>, which blocks nothing.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the policy would not stop an injected script. This matters most next to an HTML injection or XSS lead; on its own it is a hardening finding.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>it uses nonces or hashes (ideally with <code>'strict-dynamic'</code>), <code>object-src 'none'</code> and a restricted <code>base-uri</code>.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="hdr-06">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">HDR-06</span>HSTS and the HTTP version</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Read <code>Strict-Transport-Security</code> on the HTTPS responses of the main domain. Request the <code>http://</code> address and see where it goes.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a site with logins has no HSTS or a very short <code>max-age</code> (minutes or days), or plain HTTP serves real content instead of redirecting to HTTPS.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span><code>max-age</code> is long (one year, <code>31536000</code>, is usual and is required for the browser preload list), ideally with <code>includeSubDomains</code>. HSTS sent over plain HTTP is ignored by browsers, so only the HTTPS response counts.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="hdr-07">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">HDR-07</span><code>nosniff</code> on files users can influence</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Check <code>X-Content-Type-Options</code> and <code>Content-Type</code> on uploaded files, downloads and API responses.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>user-controlled files are served without <code>nosniff</code>, or with a wrong or missing <code>Content-Type</code>. Pair it with the <a href="../files/file-upload.html">file upload</a> tests.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span><code>nosniff</code> is set and types are correct, or user files come from a separate sandbox domain.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="hdr-08">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">HDR-08</span>Referrer and permissions</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Find pages with secrets in the URL (reset links, invite codes, tokens). Check their <code>Referrer-Policy</code> and whether they load third-party resources. On pages that embed third-party frames, read <code>Permissions-Policy</code>.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a URL with a secret is sent to a third party in the <code>Referer</code> header (visible in Burp), or a third-party frame may use the camera, microphone or location without need.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>no policy is set but no secrets are in URLs. Browsers already default to <code>strict-origin-when-cross-origin</code>, which sends only the origin to other sites.</p>
+            </div>
+          </li>
+        </ol>
+        <h3 id="hdr-evidence">Evidence to capture</h3>
+        <ul>
+          <li>The raw response headers (curl output) for each affected response type.</li>
+          <li>For clickjacking: the PoC HTML, a screenshot or short recording of the framed page with the decoy, the browser and version, and User A's account showing the action happened.</li>
+          <li>For CSP: the policy and the CSP Evaluator result, plus the injection lead it fails to stop, if you have one.</li>
+          <li>For referrer leaks: the third-party request showing the secret in <code>Referer</code>.</li>
+        </ul>
+        <h3 id="hdr-fix">For developers</h3>
+        <p><strong>Principle:</strong> Send one standard set of headers on every response from a single place (the web server, proxy or framework), not page by page.</p>
+        <div class="code-block">
+          <div class="code-block-header"><span>nginx — a baseline set on every response</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code># "always" also adds the headers to error responses (4xx and 5xx).
+add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+add_header Content-Security-Policy "default-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'" always;
+add_header X-Frame-Options "DENY" always;
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;</code></pre>
+        </div>
+        <p>OWASP guidance: <a href="https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html" target="_blank" rel="noopener">HTTP Headers Cheat Sheet</a> and <a href="https://cheatsheetseries.owasp.org/cheatsheets/Clickjacking_Defense_Cheat_Sheet.html" target="_blank" rel="noopener">Clickjacking Defense Cheat Sheet</a> and <a href="https://cheatsheetseries.owasp.org/cheatsheets/Content_Security_Policy_Cheat_Sheet.html" target="_blank" rel="noopener">Content Security Policy Cheat Sheet</a>. More fixes are listed under Remediation Guidance below.</p>
+        <p class="related-checklists"><strong>Related checklists:</strong> <a href="cors.html#checklist-cors">CORS misconfiguration</a> &middot; <a href="csrf.html#checklist-csrf">CSRF</a> &middot; <a href="information-disclosure.html#checklist-information-disclosure">Information disclosure</a></p>
+      </section>
+      <section class="section">
+        <h2 id="example-payloads">Example Payloads</h2>
+        <div class="code-block">
+          <div class="code-block-header"><span>curl — read the headers of one response</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>curl -sI &lt;TARGET_URL&gt;/account/settings
+# Pages that do not answer HEAD: send GET, print only the headers
+curl -s -D - -o /dev/null -H 'Cookie: &lt;SESSION_COOKIE&gt;' &lt;TARGET_URL&gt;/account/settings</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Clickjacking PoC (save as a local .html file)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>&lt;!doctype html&gt;
+&lt;html&gt;
+  &lt;head&gt;
+    &lt;title&gt;Clickjacking test&lt;/title&gt;
+    &lt;style&gt;
+      /* The real page sits on top, see-through; the decoy sits underneath. */
+      iframe { position: absolute; top: 0; left: 0; width: 1000px; height: 700px;
+               opacity: 0.5; z-index: 2; border: 0; }   /* use 0.0001 for the final proof */
+      .decoy { position: absolute; top: &lt;BUTTON_Y&gt;px; left: &lt;BUTTON_X&gt;px; z-index: 1; }
+    &lt;/style&gt;
+  &lt;/head&gt;
+  &lt;body&gt;
+    &lt;button class="decoy"&gt;Claim your prize&lt;/button&gt;
+    &lt;iframe src="&lt;TARGET_URL&gt;/&lt;SENSITIVE_ACTION_PAGE&gt;"&gt;&lt;/iframe&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Framing rule and HSTS at a glance</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>curl -sI &lt;TARGET_URL&gt;/ | grep -iE 'x-frame-options|content-security-policy'
+curl -sI https://&lt;TARGET_HOST&gt;/ | grep -i strict-transport-security
+curl -sI http://&lt;TARGET_HOST&gt;/ | grep -iE '^(HTTP|location)'</code></pre>
+        </div>
+      </section>
+      <section class="section">
+        <h2 id="burp-suite-walkthrough-a-delete-account-page-with-no-framing-rule">Burp Suite Walkthrough: A Delete-Account Page With No Framing Rule</h2>
+        <p>Your own test account. The page shows one button: "Delete my account". Here is the response the framing check looks at.</p>
+        <div class="burp-walkthrough">
+          <div>
+            <div class="burp-panel-header is-request"><svg class="icon"><use href="#icon-request"></use></svg> Request — the confirm page, logged in as User A</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>GET /account/delete HTTP/1.1
+Host: app.example.com
+Cookie: session=usr1002sessiontoken</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">logged-in page</span><span class="bwhat">The page belongs to a logged-in user and has one button that does something permanent. That is the kind of page clickjacking needs.</span></li>
+            </ul>
+          </div>
+          <div>
+            <div class="burp-panel-header is-response"><svg class="icon"><use href="#icon-response"></use></svg> Response — what is missing matters most</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw response</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>HTTP/1.1 200 OK
+Content-Type: text/html; charset=utf-8
+Set-Cookie: session=usr1002sessiontoken; Path=/; Secure; HttpOnly; SameSite=None
+
+&lt;form method="POST" action="/account/delete"&gt;&lt;button&gt;Delete my account&lt;/button&gt;&lt;/form&gt;</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">no X-Frame-Options, no CSP</span><span class="bwhat">Nothing tells the browser to refuse framing. Any site can show this page inside an <code>&lt;iframe&gt;</code>.</span></li>
+              <li><span class="bkey">SameSite=None</span><span class="bwhat">Chrome sends this cookie to a cross-site frame, so the framed page is logged in. With <code>Lax</code> or <code>Strict</code> it would show logged out, and the attack would fail.</span></li>
+              <li><span class="bkey">one button, no re-check</span><span class="bwhat">One click deletes the account. There is no password prompt or typed confirmation that a decoy could not fake.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+      <section class="section">
+        <h2 id="different-on-different-tech-stacks">Different On Different Tech Stacks</h2>
+        <div class="stack-grid">
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> nginx</div>
+            <p><code>add_header</code> lines in a <code>location</code> block replace <em>all</em> the server-level ones. One location with its own header silently drops the rest. Add <code>always</code> so error responses get them too.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Apache</div>
+            <p>Use <code>Header always set ...</code> from mod_headers. Without <code>always</code>, headers can be missing on error and redirect responses.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Node.js / Express</div>
+            <p>The <code>helmet</code> middleware sets a sensible group of headers by default, including a CSP, HSTS, <code>X-Frame-Options</code> and <code>nosniff</code>. Check the defaults of the version you use before relying on them.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Hosting platforms and CDNs</div>
+            <p>Next.js (<code>headers()</code> in <code>next.config.js</code>), Netlify (<code>_headers</code>) and Vercel (<code>vercel.json</code>) each have their own header config. Headers set only in app code may not reach static files and platform error pages.</p>
+          </div>
+        </div>
+      </section>
+      <section class="section">
+        <h2 id="detection-tips">Detection Tips</h2>
+        <table class="detect-table">
+          <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
+          <tbody>
+            <tr><td>Header inventory</td><td>curl or the Header Analyzer on every response type, not only the home page.</td></tr>
+            <tr><td>Framing test</td><td>The PoC opened in Chrome, Firefox and Safari while logged in.</td></tr>
+            <tr><td>CSP review</td><td>Google's CSP Evaluator; watch for <code>Report-Only</code> policies that enforce nothing.</td></tr>
+            <tr><td>HTTP to HTTPS</td><td>Request <code>http://</code> and check the redirect, then HSTS on the HTTPS reply.</td></tr>
+            <tr><td>Automated</td><td>Scanners and Mozilla's HTTP Observatory list header gaps. You still decide the real impact.</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section class="section">
+        <h2 id="defenses-that-fail">Defenses That Fail</h2>
+        <ul>
+          <li><strong><code>X-Frame-Options: ALLOW-FROM</code></strong>: modern browsers ignore it. Use <code>frame-ancestors</code>.</li>
+          <li><strong><code>frame-ancestors</code> in a <code>&lt;meta&gt;</code> tag</strong>: ignored. It must be a response header.</li>
+          <li><strong>Frame-busting JavaScript</strong> (<code>if (top !== self) top.location = self.location</code>): a frame with the <code>sandbox</code> attribute can block that script and still show the page.</li>
+          <li><strong><code>Content-Security-Policy-Report-Only</code> alone</strong>: it reports violations and blocks nothing.</li>
+          <li><strong>Headers on the home page only</strong>, or only from app code while the CDN serves files and error pages without them.</li>
+          <li><strong><code>X-XSS-Protection</code></strong>: browsers removed the filter it controlled. It protects nothing today; OWASP suggests leaving it out or setting it to <code>0</code>.</li>
+        </ul>
+      </section>
+      <section class="section">
+        <h2 id="remediation-guidance">Remediation Guidance</h2>
+        <ul>
+          <li>Set headers centrally (proxy, CDN or framework middleware) on every response, including errors and redirects.</li>
+          <li>Block framing with <code>Content-Security-Policy: frame-ancestors 'none'</code> (or a list of trusted origins), and keep <code>X-Frame-Options: DENY</code> for older browsers.</li>
+          <li>Build a CSP with nonces or hashes and <code>'strict-dynamic'</code>. Roll it out in <code>Report-Only</code> mode first, then enforce it.</li>
+          <li>Send HSTS with a long <code>max-age</code>, add <code>includeSubDomains</code> once every subdomain supports HTTPS, and consider the preload list at hstspreload.org.</li>
+          <li>Send <code>nosniff</code> everywhere with correct <code>Content-Type</code> values, and serve user uploads from a separate domain.</li>
+          <li>Keep secrets out of URLs, and use <code>strict-origin-when-cross-origin</code> or a stricter <code>Referrer-Policy</code>.</li>
+          <li>Deny browser features you do not use with <code>Permissions-Policy</code>.</li>
+          <li>Check headers automatically in a deploy smoke test, so a config change cannot drop them unnoticed.</li>
+        </ul>
+      </section>
+      <section class="section">
+        <h2 id="reference-links">Reference Links</h2>
+        <ul class="ref-list">
+          <li><a href="https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Headers_Cheat_Sheet.html" target="_blank" rel="noopener">OWASP — HTTP Headers Cheat Sheet</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://cheatsheetseries.owasp.org/cheatsheets/Clickjacking_Defense_Cheat_Sheet.html" target="_blank" rel="noopener">OWASP — Clickjacking Defense Cheat Sheet</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://cheatsheetseries.owasp.org/cheatsheets/HTTP_Strict_Transport_Security_Cheat_Sheet.html" target="_blank" rel="noopener">OWASP — HTTP Strict Transport Security Cheat Sheet</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://portswigger.net/web-security/clickjacking" target="_blank" rel="noopener">PortSwigger — Clickjacking</a><span class="ref-source">PortSwigger</span></li>
+          <li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-ancestors" target="_blank" rel="noopener">MDN — CSP: frame-ancestors</a><span class="ref-source">MDN</span></li>
+          <li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Referrer-Policy" target="_blank" rel="noopener">MDN — Referrer-Policy</a><span class="ref-source">MDN</span></li>
+          <li><a href="https://csp-evaluator.withgoogle.com/" target="_blank" rel="noopener">Google — CSP Evaluator</a><span class="ref-source">Google</span></li>
+          <li><a href="https://hstspreload.org/" target="_blank" rel="noopener">HSTS Preload List</a><span class="ref-source">hstspreload.org</span></li>
+        </ul>
+      </section>
+      <section class="related-pages">
+        <h2 id="related-pages"><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="../../header-analyzer.html"><span>Header Analyzer (tool)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="cors.html"><span>CORS Misconfiguration</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="xss.html"><span>Cross-Site Scripting (XSS)</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../files/file-upload.html"><span>Insecure File Upload</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+      </section>
+
+      <div class="mark-understood" data-page-id="security-headers">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I've read this and understand how to test security headers and clickjacking.</label>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>

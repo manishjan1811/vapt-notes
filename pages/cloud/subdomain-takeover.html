@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<script>(function(){try{var t=localStorage.getItem("vapt_theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);}catch(e){}})();</script>
+<title>Subdomain Takeover — VAPT_Notes</title>
+<meta name="description" content="How to test subdomain takeover and broken-link hijacking: dangling CNAMEs, which services are claimable, safe proof, and how to keep DNS clean." />
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%3E%3Crect%20width%3D%2224%22%20height%3D%2224%22%20rx%3D%225%22%20fill%3D%22%230c0f16%22/%3E%3Cpath%20d%3D%22M12%203l7%203v5c0%205-3.2%208.5-7%2010-3.8-1.5-7-5-7-10V6z%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3Cpath%20d%3D%22M9%2012l2%202%204-4%22%20fill%3D%22none%22%20stroke%3D%22%2335e0c2%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22/%3E%3C/svg%3E" />
+<link rel="stylesheet" href="../../css/style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <button type="button" class="sidebar-toggle" id="sidebar-toggle-btn">&#9776; Menu</button>
+    <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+    <aside class="sidebar" id="sidebar-mount"></aside>
+
+    <main class="content">
+      <h1>Subdomain Takeover &amp; Broken-Link Hijacking <span class="status-badge full">FULL</span></h1>
+      <p class="page-meta">
+        <span class="category-chip">Cloud / Misconfig</span>
+        Last updated: 2026-11-30
+        <span class="page-id">Page ID: <code>subdomain-takeover</code></span>
+        <span class="meta-badges"><span class="badge sev-high"><svg class="icon"><use href="#icon-warning"></use></svg><span class="badge-label">Severity:</span> High</span><span class="badge diff-intermediate"><svg class="icon"><use href="#icon-difficulty"></use></svg><span class="badge-label">Difficulty:</span> Intermediate</span></span>
+      </p>
+      <aside class="simple-box">
+        <div class="simple-box-head"><svg class="icon"><use href="#icon-tip"></use></svg> In simple words</div>
+        <p class="simple-def">A subdomain takeover happens when a company's DNS still points a name like <code>shop.example.com</code> at a cloud service it no longer uses. Whoever claims that service gets the name.</p>
+        <div class="simple-grid">
+          <div class="simple-card analogy"><span class="simple-label">Think of it like...</span><p>A shop moves out but its sign stays up. A stranger rents the empty unit, and customers walk in trusting the sign.</p></div>
+          <div class="simple-card example"><span class="simple-label">Real-life example</span><p><code>promo.example.com</code> points to an S3 bucket that was deleted. An attacker creates a bucket with the same name and now serves pages on <code>promo.example.com</code>.</p></div>
+          <div class="simple-card impact"><span class="simple-label">What can go wrong</span><p>Phishing on a real company domain, stolen cookies shared across subdomains, and bypasses of CORS, CSP or OAuth rules that trust <code>*.example.com</code>.</p></div>
+        </div>
+      </aside>
+      <section class="section">
+        <h2 id="how-the-attack-happens">How the Attack Happens</h2>
+        <ol class="flow">
+          <li class="flow-step who-app"><span class="flow-who">1. Company</span><span class="flow-what">Deletes a cloud app or bucket, but forgets its DNS record.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">2. Attacker</span><span class="flow-what">Finds the record pointing at nothing.</span></li>
+          <li class="flow-step who-attacker"><span class="flow-who">3. Attacker</span><span class="flow-what">Claims the same app or bucket name on that cloud service.</span></li>
+          <li class="flow-step who-safe"><span class="flow-who">4. Result</span><span class="flow-what">The attacker's content appears on the company's subdomain.</span></li>
+        </ol>
+      </section>
+      <div class="quick-ref">
+        <div class="quick-ref-title"><svg class="icon"><use href="#icon-key"></use></svg> Remember These 4 Things</div>
+        <ul><li><svg class="icon"><use href="#icon-tip"></use></svg><span>The bug is the DNS record that still points at an unclaimed resource.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Some services let anyone claim the name (S3, Azure); others need extra conditions, so verify before you report.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Prove it with one harmless file at a random path, and only if the program allows claiming.</span></li><li><svg class="icon"><use href="#icon-tip"></use></svg><span>Broken links are the same idea: a script, image or profile link to something the company no longer owns.</span></li></ul>
+      </div>
+      <section class="section">
+        <h2 id="explanation">Explanation</h2>
+        <p>
+          A subdomain usually points at a cloud service with a <code>CNAME</code> record, for example
+          <code>promo.example.com &rarr; promo.example.com.s3-website-us-east-1.amazonaws.com</code>. When the
+          team deletes the bucket or app but leaves the record, the name is "dangling". The provider shows a
+          "not found" page, and on some providers anyone can create a resource with the same name and
+          take over the subdomain.
+        </p>
+        <p>
+          Whether a takeover is possible depends on the provider. Services with one global namespace of
+          names (S3 buckets, many Azure services, Elastic Beanstalk) are often claimable. Services that tie
+          custom domains to a verified account (GitHub Pages with domain verification, Vercel, Netlify) need
+          special conditions. The community list <a href="https://github.com/EdOverflow/can-i-take-over-xyz" target="_blank" rel="noopener">can-i-take-over-xyz</a>
+          tracks this per provider.
+        </p>
+        <p>
+          <strong>Broken-link hijacking</strong> is the same mistake one step removed: a page loads a script
+          from a deleted S3 bucket, links to an expired domain, or points users at a deleted social account.
+          Whoever claims the target controls what users get.
+        </p>
+      </section>
+        <div class="callout warning">
+          <svg class="icon"><use href="#icon-warning"></use></svg>
+          <div class="callout-body"><span class="callout-title">Check the program's rules before claiming anything</span><p>Many programs want a report without a claim; others accept a claim with a harmless proof. Never put phishing, ads or tracking on a claimed name, never collect visitors' data, and hand the resource back or delete it when the team asks.</p></div>
+        </div>
+      <section class="section">
+        <h2 id="how-it-works">How It Works</h2>
+        <ul>
+          <li><strong>Dangling <code>CNAME</code></strong>: the record points at a deleted bucket, app or site.</li>
+          <li><strong>Name-based claim</strong>: on S3 and many Azure services, creating a resource with the same name is enough.</li>
+          <li><strong>Verification-based services</strong>: GitHub Pages, Heroku, Vercel and Netlify bind domains to accounts, so takeovers depend on edge cases such as unverified domains.</li>
+          <li><strong>Dangling <code>NS</code> delegation</strong>: a subzone is delegated to a DNS provider where the zone was deleted; at some providers anyone can recreate it.</li>
+          <li><strong><code>A</code> records to released cloud IPs</strong>: harder, because the attacker must be given the same IP address.</li>
+          <li><strong>Broken links and scripts</strong>: resources on domains, buckets or accounts the company let go.</li>
+        </ul>
+        <p>Provider status and the "not found" text to look for, from <a href="https://github.com/EdOverflow/can-i-take-over-xyz" target="_blank" rel="noopener">can-i-take-over-xyz</a> (EdOverflow and contributors, CC BY 4.0; list last updated February 2025). Always read the provider's notes there before reporting.</p>
+        <table class="detect-table">
+          <thead><tr><th>Provider</th><th>Status in the list</th><th>What the dangling name shows</th></tr></thead>
+          <tbody>
+            <tr><td>AWS S3</td><td>Vulnerable</td><td><code>The specified bucket does not exist</code></td></tr>
+            <tr><td>Microsoft Azure (azurewebsites.net, cloudapp.net and others)</td><td>Vulnerable</td><td><code>NXDOMAIN</code> for the target name</td></tr>
+            <tr><td>AWS Elastic Beanstalk</td><td>Vulnerable</td><td><code>NXDOMAIN</code> for the target name</td></tr>
+            <tr><td>GitHub Pages</td><td>Edge case</td><td><code>There isn't a GitHub Pages site here.</code></td></tr>
+            <tr><td>Heroku</td><td>Edge case</td><td><code>No such app</code></td></tr>
+            <tr><td>Vercel</td><td>Edge case</td><td><code>DEPLOYMENT_NOT_FOUND</code></td></tr>
+            <tr><td>Netlify</td><td>Edge case</td><td><code>Not Found - Request ID:</code></td></tr>
+            <tr><td>CloudFront, Fastly, Firebase</td><td>Not vulnerable</td><td>Not claimable by name alone</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section class="section">
+        <h2 id="checklist-subdomain-takeover">Step-by-Step: Subdomain Takeover Checklist</h2>
+        <p>Seven checks, cheapest first. SDT-01 to SDT-04 only read DNS and HTTP. SDT-05 claims a resource: do it only if the program allows it.</p>
+        <table class="detect-table">
+          <thead><tr><th>Mapping</th><th>Value</th></tr></thead>
+          <tbody>
+            <tr><td>Checklist</td><td><code>SDT</code> on page <code>subdomain-takeover</code>; checks <code>SDT-01</code> to <code>SDT-07</code></td></tr>
+            <tr><td>WSTG</td><td><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/10-Test_for_Subdomain_Takeover" target="_blank" rel="noopener">WSTG-v42-CONF-10 Test for Subdomain Takeover</a> (WSTG-CONF-08 in latest)</td></tr>
+            <tr><td>API Top 10</td><td>No separate entry</td></tr>
+            <tr><td>Top 10</td><td>No direct entry; the closest is <a href="https://top10.owasp.org/2025/A02_2025-Security_Misconfiguration/" target="_blank" rel="noopener">A02:2025 Security Misconfiguration</a></td></tr>
+            <tr><td>CWE</td><td>No CWE describes it precisely</td></tr>
+            <tr><td>Last reviewed</td><td>2026-11-30</td></tr>
+          </tbody>
+        </table>
+        <h3 id="sdt-before">Before you start</h3>
+        <ul>
+          <li>Written permission for this target, with these tests in scope.</li>
+          <li>The program's rules on claiming resources, written down.</li>
+          <li>The list of in-scope domains, and permission to enumerate their subdomains.</li>
+          <li>subfinder or amass, <code>dig</code>, curl, and a takeover scanner such as nuclei's takeover templates or dnsReaper.</li>
+        </ul>
+        <h3 id="sdt-checks">Checks, cheapest first</h3>
+        <ol class="workflow-steps">
+          <li class="workflow-step" id="sdt-01">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">SDT-01</span>List subdomains and their DNS targets</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Collect subdomains from certificate transparency and passive sources (subfinder, amass). Resolve each one's <code>CNAME</code> with <code>dig</code>.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a <code>CNAME</code> points to a third-party service, for example <code>*.s3.amazonaws.com</code>, <code>*.azurewebsites.net</code>, <code>*.github.io</code> or <code>*.herokuapp.com</code>. These are your candidates.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>names point only at the company's own servers.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="sdt-02">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">SDT-02</span>Dangling targets</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>For each candidate, check whether the <code>CNAME</code> target still resolves, and what the subdomain answers over HTTP.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the target returns <code>NXDOMAIN</code>, or the page shows the provider's "not found" fingerprint from the table in How It Works.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the service answers with the company's real content.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="sdt-03">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">SDT-03</span>Is this provider claimable?</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Look the provider up in can-i-take-over-xyz and read its notes. "Vulnerable" usually means anyone can register the same name; "Edge case" means extra conditions apply.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the provider lets any account claim that exact name or custom domain.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the provider requires a domain verification you cannot pass (for example a GitHub Pages domain the owner has verified), or the name cannot be reused.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="sdt-04">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">SDT-04</span>Automated second opinion</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Run a takeover scanner (nuclei's takeover templates, dnsReaper) over the candidates.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>it flags the same subdomain with a matching provider fingerprint. Treat that as a lead until SDT-05.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>it reports only generic <code>404</code> matches with no provider fingerprint. Takeover scanners give many false positives.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="sdt-05">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">SDT-05</span>Claim it with a harmless proof (only if allowed)</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Create the resource in your own account with exactly the name the record expects. For an S3 website, the bucket name must equal the subdomain. Publish one file at a random path, such as <code>/vn-proof-8f3k2.txt</code>, containing your handle and the date.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span><code>https://&lt;SUBDOMAIN&gt;/vn-proof-8f3k2.txt</code> serves your file. Stop there and report at once.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the provider refuses the name or the custom domain.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="sdt-06">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">SDT-06</span>Dangling NS delegations</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Check the <code>NS</code> records of subdomains. If they delegate to a DNS provider, ask those name servers for the zone.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>the delegated name servers answer <code>SERVFAIL</code> or <code>REFUSED</code> for the zone, and that provider lets any account create it.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>the name servers answer for the zone normally.</p>
+            </div>
+          </li>
+          <li class="workflow-step" id="sdt-07">
+            <span class="step-num"></span>
+            <div class="step-body">
+              <span class="step-title"><span class="check-id">SDT-07</span>Broken-link hijacking</span>
+              <p class="check-line"><span class="check-label is-do">Do</span>Crawl the site and list external links, scripts, images and social profiles. Check each target: expired domains, deleted social accounts, missing S3 buckets.</p>
+              <p class="check-line"><span class="check-label is-yes">Confirmed when</span>a page loads a script or resource from something anyone can now register (critical for scripts), or links users to a domain or profile that is free to claim.</p>
+              <p class="check-line"><span class="check-label is-no">Not a bug when</span>every target still belongs to the company.</p>
+            </div>
+          </li>
+        </ol>
+        <h3 id="sdt-evidence">Evidence to capture</h3>
+        <ul>
+          <li>The DNS answer (<code>dig</code> output) showing the <code>CNAME</code> or <code>NS</code> record and the dangling target.</li>
+          <li>The HTTP reply with the provider's fingerprint.</li>
+          <li>If you claimed it: the proof URL and file, when you claimed it, and that you will release it when asked.</li>
+          <li>Why it matters here: cookies scoped to the parent domain, CORS or CSP rules that trust subdomains, or OAuth redirect allowlists.</li>
+        </ul>
+        <h3 id="sdt-fix">For developers</h3>
+        <p><strong>Principle:</strong> Delete the DNS record before you delete the cloud resource, keep an inventory of what every record points to, and check for dangling records automatically.</p>
+        <div class="code-block">
+          <div class="code-block-header"><span>Bash — flag CNAMEs whose targets no longer resolve</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code># subdomains.txt: one name per line, from your DNS zones or inventory
+while read -r name; do
+  target=$(dig +short CNAME "$name" | tail -n1)
+  [ -z "$target" ] &amp;&amp; continue
+  if [ -z "$(dig +short "$target")" ]; then
+    echo "DANGLING? $name -&gt; $target"     # a lead: check the provider too
+  fi
+done &lt; subdomains.txt</code></pre>
+        </div>
+        <p>Provider guidance: <a href="https://learn.microsoft.com/en-us/azure/security/fundamentals/subdomain-takeover" target="_blank" rel="noopener">Microsoft: prevent dangling DNS entries and subdomain takeover</a> and <a href="https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/verifying-your-custom-domain-for-github-pages" target="_blank" rel="noopener">GitHub: verifying your custom domain for GitHub Pages</a>. More fixes are listed under Remediation Guidance below.</p>
+        <p class="related-checklists"><strong>Related checklists:</strong> <a href="../web/cors.html#checklist-cors">CORS (trust in subdomains)</a> &middot; <a href="../web/open-redirect.html#checklist-open-redirect">Open redirect</a> &middot; <a href="aws-s3-iam.html">AWS S3 &amp; IAM</a></p>
+      </section>
+      <section class="section">
+        <h2 id="example-payloads">Example Payloads</h2>
+        <div class="code-block">
+          <div class="code-block-header"><span>Enumerate and resolve</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>subfinder -d &lt;TARGET_DOMAIN&gt; -silent &gt; subdomains.txt
+dig +short CNAME &lt;SUBDOMAIN&gt;             # what does it point at?
+dig +short &lt;CNAME_TARGET&gt;                # does the target still exist?
+curl -s https://&lt;SUBDOMAIN&gt;/ | head -c 300</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Takeover scanner (lead finder, not proof)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>nuclei -l subdomains.txt -tags takeover -rate-limit 10</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>Dangling NS delegation</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>dig NS &lt;SUBDOMAIN&gt; +short
+dig @&lt;DELEGATED_NAMESERVER&gt; &lt;SUBDOMAIN&gt; SOA   # SERVFAIL / REFUSED = worth a closer look</code></pre>
+        </div>
+        <div class="code-block">
+          <div class="code-block-header"><span>List external resources a page loads (for broken-link hijacking)</span><button type="button" class="copy-btn">Copy</button></div>
+          <pre><code>curl -s &lt;TARGET_URL&gt; | grep -oE '(src|href)="https?://[^"]+' | cut -d'"' -f2 | sort -u</code></pre>
+        </div>
+      </section>
+      <section class="section">
+        <h2 id="burp-suite-walkthrough-a-cname-pointing-at-a-deleted-s3-bucket">Burp Suite Walkthrough: A CNAME Pointing At A Deleted S3 Bucket</h2>
+        <p>Two steps: the DNS answer, then the web reply on the subdomain.</p>
+        <div class="burp-walkthrough">
+          <div>
+            <div class="burp-panel-header is-request"><svg class="icon"><use href="#icon-request"></use></svg> Step 1 — the DNS record</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>dig output</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>$ dig +short CNAME promo.example.com
+promo.example.com.s3-website-us-east-1.amazonaws.com.</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">CNAME to an S3 website endpoint</span><span class="bwhat">The subdomain is served by an S3 bucket. For S3 website hosting through a CNAME, the bucket must be named exactly <code>promo.example.com</code>.</span></li>
+            </ul>
+          </div>
+          <div>
+            <div class="burp-panel-header is-response"><svg class="icon"><use href="#icon-response"></use></svg> Step 2 — what the subdomain answers</div>
+            <div class="code-block">
+              <div class="code-block-header"><span class="dots"><span></span><span></span><span></span></span><span>Raw request / response</span><button type="button" class="copy-btn">Copy</button></div>
+              <pre><code>GET / HTTP/1.1
+Host: promo.example.com
+
+HTTP/1.1 404 Not Found
+x-amz-error-code: NoSuchBucket
+Content-Type: text/html; charset=utf-8
+
+&lt;h1&gt;404 Not Found&lt;/h1&gt;
+&lt;ul&gt;&lt;li&gt;Code: NoSuchBucket&lt;/li&gt;&lt;li&gt;Message: The specified bucket does not exist&lt;/li&gt;
+&lt;li&gt;BucketName: promo.example.com&lt;/li&gt;&lt;/ul&gt;</code></pre>
+            </div>
+            <ul class="burp-annotations">
+              <li><span class="bkey">NoSuchBucket</span><span class="bwhat">The bucket the record expects is gone. S3 bucket names are global, so any AWS account could create one with this name.</span></li>
+              <li><span class="bkey">BucketName: promo.example.com</span><span class="bwhat">This is the exact name to claim in SDT-05, if the program allows it. Publish one harmless file and report straight away.</span></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+      <section class="section">
+        <h2 id="different-on-different-tech-stacks">Different On Different Tech Stacks</h2>
+        <div class="stack-grid">
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> AWS</div>
+            <p>S3 bucket names and Elastic Beanstalk environment names can be reused by anyone after deletion. Delete Route 53 records first, then the resource.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Microsoft Azure</div>
+            <p>Many service names (App Service, Cloud Services, Traffic Manager and others) are reusable. Microsoft recommends custom domain verification, alias records, and scanning for dangling records.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> GitHub Pages</div>
+            <p>Verify your custom domain in the account or organisation settings, so nobody else can use it. Avoid wildcard DNS records that point at GitHub Pages.</p>
+          </div>
+          <div class="stack-card">
+            <div class="stack-name"><svg class="icon"><use href="#icon-stack"></use></svg> Heroku, Vercel, Netlify</div>
+            <p>Custom domains are tied to accounts and projects. Remove the domain from the project and the DNS record together when you shut a project down.</p>
+          </div>
+        </div>
+      </section>
+      <section class="section">
+        <h2 id="detection-tips">Detection Tips</h2>
+        <table class="detect-table">
+          <thead><tr><th>Technique</th><th>What to look for</th></tr></thead>
+          <tbody>
+            <tr><td>DNS inventory</td><td>Every <code>CNAME</code> and <code>NS</code> record, and where it points.</td></tr>
+            <tr><td>Fingerprints</td><td>Provider "not found" text on the subdomain (table above).</td></tr>
+            <tr><td>Claimability</td><td>The provider's status and notes in can-i-take-over-xyz.</td></tr>
+            <tr><td>Links and scripts</td><td>External resources the site loads, and whether their owners still exist.</td></tr>
+            <tr><td>Automated</td><td>nuclei takeover templates and dnsReaper find leads. Expect false positives.</td></tr>
+          </tbody>
+        </table>
+      </section>
+      <section class="section">
+        <h2 id="defenses-that-fail">Defenses That Fail</h2>
+        <ul>
+          <li><strong>Deleting the resource first and the DNS record "later".</strong></li>
+          <li><strong>Wildcard DNS records</strong> that point a whole subdomain space at a shared platform.</li>
+          <li><strong>Relying on a scanner alone</strong>: it misses some providers and flags many non-issues.</li>
+          <li><strong>Trusting <code>*.example.com</code></strong> in cookies, CORS, CSP or OAuth allowlists, so one weak subdomain breaks them all.</li>
+        </ul>
+      </section>
+      <section class="section">
+        <h2 id="remediation-guidance">Remediation Guidance</h2>
+        <ul>
+          <li>Remove DNS records before deprovisioning the cloud resources they point to.</li>
+          <li>Keep an inventory of DNS records and their owners, and review it regularly.</li>
+          <li>Scan your own zones for dangling records automatically (the script above, dnsReaper, or your cloud provider's tools).</li>
+          <li>Use provider domain verification (GitHub Pages, Azure) wherever it exists.</li>
+          <li>Scope cookies to the exact host where possible, and avoid wildcard trust in CORS, CSP and OAuth.</li>
+          <li>For external scripts, prefer self-hosting or Subresource Integrity, and remove links to things you no longer own.</li>
+        </ul>
+      </section>
+      <section class="section">
+        <h2 id="reference-links">Reference Links</h2>
+        <ul class="ref-list">
+          <li><a href="https://wstg.owasp.org/v4.2/4-Web_Application_Security_Testing/02-Configuration_and_Deployment_Management_Testing/10-Test_for_Subdomain_Takeover" target="_blank" rel="noopener">OWASP WSTG v4.2 — Test for Subdomain Takeover</a><span class="ref-source">OWASP</span></li>
+          <li><a href="https://github.com/EdOverflow/can-i-take-over-xyz" target="_blank" rel="noopener">can-i-take-over-xyz — provider status list</a><span class="ref-source">GitHub</span></li>
+          <li><a href="https://learn.microsoft.com/en-us/azure/security/fundamentals/subdomain-takeover" target="_blank" rel="noopener">Microsoft — Prevent dangling DNS entries and avoid subdomain takeover</a><span class="ref-source">Microsoft</span></li>
+          <li><a href="https://docs.github.com/en/pages/configuring-a-custom-domain-for-your-github-pages-site/verifying-your-custom-domain-for-github-pages" target="_blank" rel="noopener">GitHub Docs — Verifying your custom domain for GitHub Pages</a><span class="ref-source">GitHub</span></li>
+          <li><a href="https://github.com/punk-security/dnsReaper" target="_blank" rel="noopener">dnsReaper — dangling DNS scanner</a><span class="ref-source">GitHub</span></li>
+        </ul>
+      </section>
+      <section class="related-pages">
+        <h2 id="related-pages"><svg class="icon"><use href="#icon-link"></use></svg> Related Pages</h2>
+        <div class="related-grid"><a class="related-card" href="../web/cors.html"><span>CORS Misconfiguration</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="aws-s3-iam.html"><span>AWS S3 &amp; IAM Misconfigurations</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../web/open-redirect.html"><span>Open Redirect</span><svg class="icon"><use href="#icon-link"></use></svg></a><a class="related-card" href="../web/information-disclosure.html"><span>Information Disclosure</span><svg class="icon"><use href="#icon-link"></use></svg></a></div>
+      </section>
+
+      <div class="mark-understood" data-page-id="subdomain-takeover">
+        <input type="checkbox" id="understood-check" />
+        <label for="understood-check">I've read this and understand how to test for subdomain takeover.</label>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="../../js/data.js"></script>
+  <script src="../../js/highlight.js"></script>
+  <script src="../../js/main.js"></script>
+  <script src="../../js/glossary.js"></script>
+</body>
+</html>
