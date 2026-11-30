@@ -1,0 +1,12 @@
+# Known failures for scripts/check_external_links.py.
+#
+# Links matching a line here are NOT requested at all; they are listed as
+# "skipped" in the report. Use this only for sites that block automated
+# checks but work fine in a browser. Do not use it to hide a dead link.
+#
+# One entry per line:   pattern  # reason (required)
+# A pattern is a host (matches its subdomains too), host/path-prefix,
+# or a full URL prefix starting with http:// or https://.
+
+medium.com            # Medium (and *.medium.com blogs) answers bots with a Cloudflare challenge (403, cf-mitigated: challenge)
+infosecwriteups.com   # Medium-hosted publication; same Cloudflare challenge (403) for bots
